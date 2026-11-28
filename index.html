@@ -144,22 +144,114 @@
     }
     .wireframe-mode .wf-tag { display: inline-block !important; }
     .wf-tag { display: none; }
+
+    /* ================= GLASS UI (KasKu 1.1) ================= */
+    .app-bg {
+      background-color: #eef3fa;
+      background-image:
+        radial-gradient(55% 38% at 0% 0%, rgba(5, 85, 172, 0.30), transparent 70%),
+        radial-gradient(45% 32% at 100% 12%, rgba(252, 160, 19, 0.26), transparent 70%),
+        radial-gradient(55% 40% at 85% 75%, rgba(25, 102, 191, 0.18), transparent 70%),
+        radial-gradient(50% 35% at 5% 95%, rgba(10, 182, 134, 0.16), transparent 70%);
+    }
+    .app-bg.dark, .dark .app-bg {
+      background-color: #020a1f;
+      background-image:
+        radial-gradient(55% 38% at 0% 0%, rgba(5, 85, 172, 0.45), transparent 70%),
+        radial-gradient(45% 32% at 100% 12%, rgba(252, 160, 19, 0.16), transparent 70%),
+        radial-gradient(55% 40% at 85% 75%, rgba(0, 32, 115, 0.55), transparent 70%),
+        radial-gradient(50% 35% at 5% 95%, rgba(10, 182, 134, 0.12), transparent 70%);
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.58) !important;
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+      backdrop-filter: blur(18px) saturate(170%);
+      border-color: rgba(255, 255, 255, 0.78) !important;
+      box-shadow: 0 10px 30px -14px rgba(0, 32, 115, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+    }
+    .dark .glass {
+      background: rgba(15, 23, 42, 0.52) !important;
+      border-color: rgba(255, 255, 255, 0.09) !important;
+      box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    }
+    .glass-strong {
+      background: rgba(255, 255, 255, 0.80) !important;
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      backdrop-filter: blur(28px) saturate(180%);
+      border-color: rgba(255, 255, 255, 0.9) !important;
+    }
+    .dark .glass-strong {
+      background: rgba(10, 17, 35, 0.80) !important;
+      border-color: rgba(255, 255, 255, 0.10) !important;
+    }
+    .glass-input {
+      background: rgba(255, 255, 255, 0.62) !important;
+      border-color: rgba(148, 163, 184, 0.38) !important;
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .dark .glass-input {
+      background: rgba(2, 6, 23, 0.45) !important;
+      border-color: rgba(255, 255, 255, 0.10) !important;
+      color: #f1f5f9;
+    }
+    .glass-input:focus, .glass-input:focus-within {
+      outline: none;
+      border-color: #0555ac !important;
+      box-shadow: 0 0 0 3px rgba(5, 85, 172, 0.18);
+    }
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.70);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 14px 36px -14px rgba(0, 32, 115, 0.35);
+    }
+    .dark .glass-nav {
+      background: rgba(10, 17, 35, 0.72);
+      border-color: rgba(255, 255, 255, 0.10);
+      box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.8);
+    }
+    .hero-glass { isolation: isolate; }
+    .hero-glass::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(80% 70% at 100% 0%, rgba(252, 160, 19, 0.35), transparent 60%),
+        linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 45%);
+      z-index: -1;
+      pointer-events: none;
+    }
+    .hero-glass::after {
+      content: '';
+      position: absolute;
+      width: 160px; height: 160px;
+      right: -50px; bottom: -70px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      z-index: -1;
+      pointer-events: none;
+    }
+    .wireframe-mode .hero-glass::before, .wireframe-mode .hero-glass::after { display: none; }
   </style>
 </head>
-<body class="min-h-[100dvh] bg-slate-200/80 dark:bg-black flex flex-col items-center justify-center p-0 selection:bg-indigo-500 selection:text-white">
+<body class="min-h-[100dvh] bg-gradient-to-br from-blue-100 via-slate-100 to-amber-50 flex flex-col items-center justify-center p-0 selection:bg-blue-600 selection:text-white">
 
   <!-- CONTAINER APLIKASI MOBILE (MAKSIMAL 430px) -->
   <main
     id="phoneFrame"
-    class="relative w-full max-w-[430px] h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 sm:border-x sm:border-slate-200 sm:dark:border-slate-800 sm:shadow-xl overflow-hidden flex flex-col transition-colors duration-200"
+    class="app-bg relative w-full max-w-[430px] h-[100dvh] text-slate-900 dark:text-slate-100 sm:border-x sm:border-white/60 sm:shadow-2xl overflow-hidden flex flex-col transition-colors duration-200"
   >
     <!-- Container Konten Utama -->
-    <div id="screenContent" class="flex-1 overflow-y-auto phone-scroll pb-24 px-4 pt-3"></div>
+    <div id="screenContent" class="flex-1 overflow-y-auto phone-scroll pb-32 px-4 pt-3"></div>
 
     <!-- Navigasi Bawah 5 Slot -->
     <nav
       aria-label="Navigasi Utama"
-      class="shrink-0 h-[76px] bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-1.5 pb-2 pt-1 grid grid-cols-5 items-center relative z-20 transition-colors"
+      class="glass-nav absolute bottom-3 left-3 right-3 h-[70px] rounded-[26px] px-1.5 grid grid-cols-5 items-center z-20 transition-colors"
     >
       <button onclick="switchTab('home')" id="nav-home" class="nav-item flex flex-col items-center justify-center gap-1 py-1 rounded-xl transition text-indigo-600 dark:text-indigo-400">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -200,17 +292,17 @@
     </nav>
 
     <!-- Layer Overlay -->
-    <div id="overlayContainer" class="hidden absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end"></div>
+    <div id="overlayContainer" class="hidden absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end"></div>
 
     <!-- Layer Kunci PIN -->
-    <div id="lockScreenContainer" class="hidden absolute inset-0 z-40 bg-slate-900 dark:bg-slate-950 text-white flex flex-col justify-between p-6"></div>
+    <div id="lockScreenContainer" class="hidden absolute inset-0 z-40 bg-gradient-to-b from-blue-700 via-blue-900 to-slate-950 text-white flex flex-col justify-between p-6"></div>
 
     <!-- Layer Autentikasi -->
-    <div id="authScreenContainer" class="hidden absolute inset-0 z-40 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col justify-between p-5 overflow-y-auto phone-scroll"></div>
+    <div id="authScreenContainer" class="app-bg hidden absolute inset-0 z-40 text-slate-900 dark:text-slate-100 flex flex-col justify-between p-5 overflow-y-auto phone-scroll"></div>
 
     <!-- Toast -->
     <div id="toastBox" class="pointer-events-none opacity-0 transition-all duration-200 absolute top-4 left-4 right-4 z-50 flex justify-center">
-      <div id="toastMessage" class="bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium px-3.5 py-2.5 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2">
+      <div id="toastMessage" class="bg-slate-900/85 backdrop-blur-xl text-white text-xs font-medium px-3.5 py-2.5 rounded-2xl shadow-xl border border-white/10 flex items-center gap-2">
         <span>Notifikasi</span>
       </div>
     </div>
@@ -229,7 +321,7 @@
     };
 
     const APP_STORAGE_KEY = 'kasku_vercel_user_data_v1';
-    const APP_VERSION = '1.0';
+    const APP_VERSION = '1.1';
     const SUPPORT_WA_NUMBER = '6287792299896';
     const PAYMENT_METHOD_GROUPS = [
       { label: 'QRIS', options: ['QRIS'] },
@@ -253,6 +345,16 @@
     let unsubscribeUserDoc = null;
     let firebaseReady = false;
 
+    let pendingRegisterName = '';
+
+    function getSavedThemePreference() {
+      try {
+        return localStorage.getItem('kasku_theme') === 'dark' ? 'dark' : 'light';
+      } catch (e) {
+        return 'light';
+      }
+    }
+
     function getDefaultSeedData(user = null) {
       const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
@@ -269,7 +371,7 @@
 
       return {
         displayMode: 'clean',
-        themeMode: 'light',
+        themeMode: getSavedThemePreference(),
         activeTab: 'home',
         selectedContactId: null,
         selectedMonth: currentMonth,
@@ -416,6 +518,10 @@
       }, 0);
     });
 
+    function sortTransactionsInPlace(list) {
+      return list.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+    }
+
     function applyLoadedUserData(saved, user) {
       const base = getDefaultSeedData(user);
       if (!saved || typeof saved !== 'object') {
@@ -428,8 +534,9 @@
       }
 
       const resolvedName =
-        user?.displayName ||
+        pendingRegisterName ||
         saved.userProfile?.name ||
+        user?.displayName ||
         base.userProfile.name;
 
       const safeWallets = Array.isArray(saved.wallets) && saved.wallets.length
@@ -476,9 +583,15 @@
             walletLabel: String(tx?.walletLabel || 'Dompet'),
             timestamp: normalizeTimestampValue(tx?.timestamp),
             contactId: tx?.contactId || '',
-            ledgerId: tx?.ledgerId || ''
+            ledgerId: tx?.ledgerId || '',
+            walletId: String(tx?.walletId || ''),
+            fromWalletId: String(tx?.fromWalletId || ''),
+            toWalletId: String(tx?.toWalletId || ''),
+            category: String(tx?.category || ''),
+            method: String(tx?.method || '')
           }))
         : [];
+      sortTransactionsInPlace(safeTransactions);
 
       state = {
         ...base,
@@ -584,22 +697,26 @@
       `;
     }
 
-    function renderAuthScreen() {
+    function renderAuthScreen(force = false) {
       const authEl = document.getElementById('authScreenContainer');
       if (!authEl) return;
 
       if (currentUid || auth?.currentUser) {
         authEl.classList.add('hidden');
+        authEl.dataset.rendered = '';
         return;
       }
 
       authEl.classList.remove('hidden');
+      // Jangan render ulang form kalau tab sama: isi input (email/password) akan terhapus
+      if (!force && authEl.dataset.rendered === state.authTab) return;
+      authEl.dataset.rendered = state.authTab;
       const isLogin = state.authTab === 'login';
 
       authEl.innerHTML = `
         <div class="my-auto space-y-5">
           <div class="flex flex-col items-center text-center space-y-2">
-            ${renderKasKuLogoMark('w-16 h-16')}
+            ${renderKasKuLogoMark('w-20 h-20')}
             <div>
               <h1 class="font-brand text-3xl font-black tracking-tight text-navy dark:text-white leading-none">
                 Kas<span class="bg-gradient-to-r from-amber-500 to-amber-400 bg-clip-text text-transparent">Ku</span>
@@ -612,85 +729,48 @@
             </p>
           </div>
 
-          <div class="grid grid-cols-2 gap-1 bg-slate-200/80 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              onclick="setAuthTab('login')"
-              class="py-2 rounded-xl text-xs font-bold transition ${
-                isLogin
-                  ? 'bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400'
-              }"
-            >
-              Masuk
-            </button>
-            <button
-              type="button"
-              onclick="setAuthTab('register')"
-              class="py-2 rounded-xl text-xs font-bold transition ${
-                !isLogin
-                  ? 'bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400'
-              }"
-            >
-              Daftar
-            </button>
+          <div class="grid grid-cols-2 gap-1 glass border p-1 rounded-2xl">
+            <button type="button" onclick="setAuthTab('login')" class="py-2 rounded-xl text-xs font-bold transition ${isLogin ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-500 dark:text-slate-400'}">Masuk</button>
+            <button type="button" onclick="setAuthTab('register')" class="py-2 rounded-xl text-xs font-bold transition ${!isLogin ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-500 dark:text-slate-400'}">Daftar</button>
           </div>
 
-          <form onsubmit="handleEmailAuthSubmit(event)" class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <form onsubmit="handleEmailAuthSubmit(event)" class="glass border p-4 rounded-3xl space-y-3">
             ${
               !isLogin
                 ? `<div>
-                    <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Nama Lengkap</label>
-                    <input id="authNameInput" type="text" required placeholder="Contoh: Riky" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600" />
+                    <label for="authNameInput" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Nama Lengkap</label>
+                    <input id="authNameInput" type="text" required autocomplete="name" placeholder="Contoh: Riky" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
                   </div>`
                 : ''
             }
 
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Email</label>
-              <input id="authEmailInput" type="email" required placeholder="kamu@contoh.com" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600" />
+              <label for="authEmailInput" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Email</label>
+              <input id="authEmailInput" type="email" required autocomplete="email" placeholder="kamu@contoh.com" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
             </div>
 
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Password</label>
+              <div class="flex items-center justify-between mb-1">
+                <label for="authPasswordInput" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Password</label>
+                ${isLogin ? `<button type="button" onclick="handleForgotPassword()" class="text-[11px] font-bold text-blue-700 dark:text-blue-300 hover:underline">Lupa password?</button>` : ''}
+              </div>
               <div class="relative">
-                <input
-                  id="authPasswordInput"
-                  type="${state.authShowPassword ? 'text' : 'password'}"
-                  required
-                  minlength="6"
-                  placeholder="••••••••"
-                  class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-3 pr-10 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
-                />
-                <button
-                  type="button"
-                  onclick="toggleAuthPasswordVisibility()"
-                  class="absolute right-2.5 top-2 text-xs text-slate-400 hover:text-slate-600"
-                >
-                  ${state.authShowPassword ? '🙈' : '👁️'}
-                </button>
+                <input id="authPasswordInput" type="password" required minlength="6" autocomplete="${isLogin ? 'current-password' : 'new-password'}" placeholder="••••••••" class="glass-input border w-full rounded-xl pl-3 pr-11 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
+                <button type="button" aria-label="Tampilkan password" onclick="togglePasswordField('authPasswordInput', this)" class="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-sm">👁️</button>
               </div>
             </div>
 
-            <button
-              type="submit"
-              class="w-full py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 active:scale-[0.99] text-white text-xs font-extrabold shadow-md shadow-blue-700/25 transition"
-            >
+            <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900 active:scale-[0.99] text-white text-xs font-extrabold shadow-lg shadow-blue-700/30 transition">
               ${isLogin ? 'Masuk ke KasKu' : 'Buat Akun KasKu'}
             </button>
 
             <div class="relative py-1 flex items-center justify-center">
-              <div class="border-t border-slate-200 dark:border-slate-800 w-full"></div>
-              <span class="bg-white dark:bg-slate-900 px-2 text-[10px] font-bold text-slate-400 uppercase">atau</span>
-              <div class="border-t border-slate-200 dark:border-slate-800 w-full"></div>
+              <div class="border-t border-slate-300/60 dark:border-white/10 w-full"></div>
+              <span class="px-2 text-[10px] font-bold text-slate-400 uppercase">atau</span>
+              <div class="border-t border-slate-300/60 dark:border-white/10 w-full"></div>
             </div>
 
-            <button
-              type="button"
-              onclick="handleGoogleSignIn()"
-              class="w-full py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition"
-            >
+            <button type="button" onclick="handleGoogleSignIn()" class="glass-input border w-full py-2.5 rounded-2xl text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition hover:brightness-105">
               <span class="font-extrabold text-blue-600">G</span>
               <span>Masuk dengan Google</span>
             </button>
@@ -710,13 +790,67 @@
     }
 
     function setAuthTab(tab) {
+      const typedEmail = document.getElementById('authEmailInput')?.value || '';
       state.authTab = tab;
-      renderAuthScreen();
+      renderAuthScreen(true);
+      const emailEl = document.getElementById('authEmailInput');
+      if (emailEl && typedEmail) emailEl.value = typedEmail;
     }
 
-    function toggleAuthPasswordVisibility() {
-      state.authShowPassword = !state.authShowPassword;
-      renderAuthScreen();
+    // Ubah tipe input langsung TANPA render ulang, supaya isi yang sudah diketik tidak hilang
+    function togglePasswordField(inputId, btn) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      const show = el.type === 'password';
+      el.type = show ? 'text' : 'password';
+      if (btn) {
+        btn.textContent = show ? '🙈' : '👁️';
+        btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+      }
+      el.focus();
+      try {
+        const len = el.value.length;
+        el.setSelectionRange(len, len);
+      } catch (e) {}
+    }
+
+    function getAuthErrorMessage(err, fallback = 'Gagal autentikasi') {
+      const map = {
+        'auth/email-already-in-use': 'Email sudah terdaftar, silakan masuk',
+        'auth/invalid-credential': 'Email atau password salah',
+        'auth/wrong-password': 'Password salah',
+        'auth/user-not-found': 'Akun dengan email ini tidak ditemukan',
+        'auth/invalid-email': 'Format email tidak valid',
+        'auth/weak-password': 'Password minimal 6 karakter',
+        'auth/missing-password': 'Password wajib diisi',
+        'auth/too-many-requests': 'Terlalu banyak percobaan, coba lagi beberapa menit lagi',
+        'auth/network-request-failed': 'Tidak ada koneksi internet',
+        'auth/requires-recent-login': 'Demi keamanan, keluar lalu masuk lagi sebelum mengubah password',
+        'auth/credential-already-in-use': 'Email ini sudah dipakai akun lain',
+        'auth/provider-already-linked': 'Akun ini sudah punya password',
+        'auth/popup-closed-by-user': 'Login Google dibatalkan',
+        'auth/unauthorized-domain': 'Tambahkan domain ini di Firebase Console → Authentication → Authorized domains'
+      };
+      return map[err?.code] || err?.message || fallback;
+    }
+
+    async function handleForgotPassword(prefillEmail = '') {
+      if (!auth || !fbModules) {
+        showToast('Menghubungkan ke server autentikasi...', '⏳');
+        return;
+      }
+      const email = (prefillEmail || document.getElementById('authEmailInput')?.value || '').trim();
+      if (!email) {
+        showToast('Isi email dulu, lalu ketuk "Lupa password?"', '⚠️');
+        document.getElementById('authEmailInput')?.focus();
+        return;
+      }
+      try {
+        await fbModules.sendPasswordResetEmail(auth, email);
+        showToast(`Link reset password dikirim ke ${email}`, '📧');
+      } catch (err) {
+        showToast(getAuthErrorMessage(err, 'Gagal mengirim email reset'), '⚠️');
+      }
     }
 
     async function handleEmailAuthSubmit(event) {
@@ -730,33 +864,44 @@
       const email = (document.getElementById('authEmailInput')?.value || '').trim();
       const password = document.getElementById('authPasswordInput')?.value || '';
       const fullName = (document.getElementById('authNameInput')?.value || '').trim();
+      const submitBtn = document.getElementById('authSubmitBtn');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-60');
+      }
 
       try {
         if (state.authTab === 'register') {
+          pendingRegisterName = fullName;
           const cred = await createUserWithEmailAndPassword(auth, email, password);
           if (fullName) {
-            await updateProfile(cred.user, { displayName: fullName });
+            try {
+              await updateProfile(cred.user, { displayName: fullName });
+            } catch (e) {}
           }
-          const freshState = getDefaultSeedData({
-            ...cred.user,
-            displayName: fullName || cred.user.displayName
-          });
-          state = freshState;
+          state = {
+            ...getDefaultSeedData({ ...cred.user, email: cred.user.email, displayName: fullName || cred.user.displayName }),
+            themeMode: state.themeMode
+          };
+          if (fullName) state.userProfile.name = fullName;
+          currentUid = cred.user.uid;
           await persistUserState();
+          pendingRegisterName = '';
+          render();
           showToast('Akun KasKu berhasil dibuat!', '✓');
         } else {
           await signInWithEmailAndPassword(auth, email, password);
           showToast('Berhasil masuk ke KasKu', '✓');
         }
       } catch (err) {
-        const msg = err?.code === 'auth/email-already-in-use'
-          ? 'Email sudah terdaftar, silakan masuk'
-          : err?.code === 'auth/invalid-credential'
-          ? 'Email atau password salah'
-          : err?.code === 'auth/unauthorized-domain'
-          ? 'Tambahkan domain ini di Firebase Console → Authentication → Authorized domains'
-          : err?.message || 'Gagal autentikasi';
-        showToast(msg, '⚠️');
+        pendingRegisterName = '';
+        showToast(getAuthErrorMessage(err), '⚠️');
+      } finally {
+        const btn = document.getElementById('authSubmitBtn');
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-60');
+        }
       }
     }
 
@@ -765,16 +910,23 @@
         showToast('Menghubungkan ke layanan Google...', '⏳');
         return;
       }
+      const { signInWithPopup, signInWithRedirect, GoogleAuthProvider } = fbModules;
+      const provider = new GoogleAuthProvider();
       try {
-        const { signInWithPopup, GoogleAuthProvider } = fbModules;
-        const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
         showToast('Berhasil masuk dengan Google', '✓');
       } catch (err) {
-        const msg = err?.code === 'auth/unauthorized-domain'
-          ? 'Tambahkan kasku-eltic.vercel.app di Firebase Authorized Domains'
-          : err?.message || 'Login Google dibatalkan';
-        showToast(msg, '⚠️');
+        // Popup sering diblokir di aplikasi yang dipasang ke layar utama (PWA) → pakai redirect
+        if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(err?.code)) {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (e2) {
+            showToast(getAuthErrorMessage(e2), '⚠️');
+            return;
+          }
+        }
+        showToast(getAuthErrorMessage(err, 'Login Google dibatalkan'), '⚠️');
       }
     }
 
@@ -823,6 +975,11 @@
     function formatRupiah(num) {
       const abs = Math.abs(Math.round(num || 0));
       return 'Rp ' + abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function formatRupiahSigned(num) {
+      const n = Math.round(num || 0);
+      return (n < 0 ? '-' : '') + formatRupiah(n);
     }
 
     function formatInputThousands(val) {
@@ -894,7 +1051,7 @@
         html += `<option value="none" ${selected === 'none' ? 'selected' : ''}>Tanpa Mutasi Dompet (Catatan Saja)</option>`;
       }
       html += state.wallets
-        .map((w) => `<option value="${w.id}" ${w.id === selected ? 'selected' : ''}>${w.badge} ${w.name} (${formatRupiah(w.balance)})</option>`)
+        .map((w) => `<option value="${w.id}" ${w.id === selected ? 'selected' : ''}>${w.badge} ${escapeHtml(w.name)} (${formatRupiahSigned(w.balance)})</option>`)
         .join('');
       return html;
     }
@@ -915,7 +1072,14 @@
       }, 2800);
     }
 
-    function copyTextToClipboard(text, successMsg) {
+    async function copyTextToClipboard(text, successMsg) {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg, '📋');
+          return;
+        }
+      } catch (e) {}
       const helper = document.getElementById('clipboardHelper');
       helper.value = text;
       helper.select();
@@ -924,7 +1088,7 @@
         document.execCommand('copy');
         showToast(successMsg, '📋');
       } catch (err) {
-        showToast('Teks siap disalin secara manual', 'ℹ️');
+        showToast('Gagal menyalin, salin manual ya', 'ℹ️');
       }
     }
 
@@ -958,13 +1122,19 @@
     }
 
     function setThemeMode(theme, skipSave = false) {
-      state.themeMode = theme;
+      state.themeMode = theme === 'dark' ? 'dark' : 'light';
       const phone = document.getElementById('phoneFrame');
-      if (theme === 'dark') {
+      if (state.themeMode === 'dark') {
         phone.classList.add('dark');
+        document.documentElement.classList.add('dark');
       } else {
         phone.classList.remove('dark');
+        document.documentElement.classList.remove('dark');
       }
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.themeMode === 'dark' ? '#020a1f' : '#002073');
+      try {
+        localStorage.setItem('kasku_theme', state.themeMode);
+      } catch (e) {}
       if (!skipSave) persistUserState();
       render();
     }
@@ -1023,14 +1193,14 @@
           <button
             onclick="toggleThemeMode()"
             title="Ganti Dark / Light Mode"
-            class="wf-card w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-xs shadow-sm hover:border-indigo-400 transition"
+            class="wf-card w-8 h-8 rounded-xl glass border border-slate-200 dark:border-slate-800 flex items-center justify-center text-xs shadow-sm hover:border-indigo-400 transition"
           >
             ${state.themeMode === 'dark' ? '☀️' : '🌙'}
           </button>
           <button
             onclick="openMenuDrawer()"
             title="Buka Menu Utama"
-            class="wf-card inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 transition"
+            class="wf-card inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl glass border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 transition"
           >
             <svg class="w-4 h-4 text-slate-700 dark:text-slate-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -1051,6 +1221,35 @@
         renderLockScreen();
         const container = document.getElementById('screenContent');
         if (!container) return;
+        const activeEl = document.activeElement;
+        const focusId = activeEl && activeEl.id && container.contains(activeEl) ? activeEl.id : null;
+        const caretPos = focusId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
+        renderActiveScreen(container);
+        if (focusId) {
+          const el = document.getElementById(focusId);
+          if (el) {
+            el.focus({ preventScroll: true });
+            if (caretPos !== null) {
+              try { el.setSelectionRange(caretPos, caretPos); } catch (e) {}
+            }
+          }
+        }
+      } catch (err) {
+        const container = document.getElementById('screenContent');
+        if (container) {
+          container.innerHTML = `
+            <div class="p-4 mt-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 space-y-2">
+              <p class="text-xs font-extrabold">Terjadi kendala memuat tampilan</p>
+              <p class="text-[11px] font-mono break-all">${escapeHtml(err?.message || 'Unknown error')}</p>
+              <button onclick="location.reload();" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold">Muat Ulang Aplikasi</button>
+            </div>
+          `;
+        }
+      }
+    }
+
+    function renderActiveScreen(container) {
+      {
 
         if (state.activeTab === 'home') {
           container.innerHTML = renderHomeScreen();
@@ -1075,17 +1274,6 @@
         } else if (state.activeTab === 'settings') {
           container.innerHTML = renderAppSettingsScreen();
         }
-      } catch (err) {
-        const container = document.getElementById('screenContent');
-        if (container) {
-          container.innerHTML = `
-            <div class="p-4 mt-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 space-y-2">
-              <p class="text-xs font-extrabold">Terjadi kendala memuat tampilan</p>
-              <p class="text-[11px] font-mono break-all">${escapeHtml(err?.message || 'Unknown error')}</p>
-              <button onclick="localStorage.clear(); location.reload();" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold">Muat Ulang Aplikasi</button>
-            </div>
-          `;
-        }
       }
     }
 
@@ -1109,17 +1297,17 @@
             ${renderTopActionPills()}
           </div>
 
-          <div class="wf-hero rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4 shadow-lg shadow-blue-900/25 border border-blue-400/20">
+          <div class="wf-hero hero-glass relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4 shadow-lg shadow-blue-900/25 border border-blue-400/20">
             <div class="flex items-center justify-between">
               <span class="text-[11px] text-blue-100 font-medium">Total Kekayaan Bersih (Net Worth)</span>
               <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 font-bold">KasKu</span>
             </div>
-            <div class="text-2xl font-extrabold tracking-tight mt-1">${formatRupiah(netWorth)}</div>
+            <div class="text-2xl font-extrabold tracking-tight mt-1">${formatRupiahSigned(netWorth)}</div>
 
             <div class="mt-3 pt-3 border-t border-white/15 flex items-center justify-between text-xs">
               <div>
                 <p class="text-[10px] text-blue-100">Total Saldo Dompet (${state.wallets.length})</p>
-                <p class="font-bold text-white mt-0.5">${formatRupiah(totalWallets)}</p>
+                <p class="font-bold text-white mt-0.5">${formatRupiahSigned(totalWallets)}</p>
               </div>
               <button
                 onclick="switchTab('wallets')"
@@ -1133,7 +1321,7 @@
           <div class="grid grid-cols-2 gap-2.5">
             <button
               onclick="state.contactFilter='piutang'; switchTab('debts')"
-              class="wf-card text-left bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-emerald-400 transition"
+              class="wf-card text-left glass p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-emerald-400 transition"
             >
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Piutang (Tagihan)</span>
@@ -1145,7 +1333,7 @@
 
             <button
               onclick="state.contactFilter='utang'; switchTab('debts')"
-              class="wf-card text-left bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-rose-400 transition"
+              class="wf-card text-left glass p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-rose-400 transition"
             >
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Utang (Kewajiban)</span>
@@ -1171,7 +1359,7 @@
                         return `
                           <button
                             onclick="openContactProfile('${c.id}')"
-                            class="wf-card bg-white dark:bg-slate-900 p-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-left hover:border-indigo-400 transition"
+                            class="wf-card glass p-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-left hover:border-indigo-400 transition"
                           >
                             <div class="flex items-center gap-1.5">
                               <div class="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] flex items-center justify-center shrink-0">
@@ -1188,7 +1376,7 @@
                       })
                       .join('')}
                   </div>`
-                : `<div class="wf-card bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                : `<div class="wf-card glass rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
                     <span class="text-[11px] text-slate-500 dark:text-slate-400">Belum ada catatan utang piutang aktif.</span>
                     <button onclick="openAddContactModal()" class="text-[11px] font-bold text-blue-700 dark:text-blue-400">+ Kontak</button>
                   </div>`
@@ -1204,7 +1392,7 @@
               ${
                 recentTx.length
                   ? recentTx.map((tx) => renderTransactionItemCard(tx)).join('')
-                  : `<div class="wf-card bg-white dark:bg-slate-900 rounded-2xl p-5 text-center border border-slate-200 dark:border-slate-800 space-y-1.5">
+                  : `<div class="wf-card glass rounded-2xl p-5 text-center border border-slate-200 dark:border-slate-800 space-y-1.5">
                       <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Belum ada mutasi transaksi</p>
                       <p class="text-[10px] text-slate-400">Tekan tombol <strong>+ Catat</strong> di bawah untuk mulai mencatat.</p>
                     </div>`
@@ -1219,45 +1407,239 @@
 
     function renderTransactionItemCard(tx) {
       let icon = '💸';
-      let iconBg = 'bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400';
+      let iconBg = 'bg-rose-500/10 text-rose-600 dark:text-rose-400';
       let amountClass = 'text-rose-600 dark:text-rose-400';
       let sign = '-';
 
       if (tx.type === 'income') {
         icon = '💰';
-        iconBg = 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400';
+        iconBg = 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
         amountClass = 'text-emerald-600 dark:text-emerald-400';
         sign = '+';
       } else if (tx.type === 'transfer') {
         icon = '⇄';
-        iconBg = 'bg-sky-50 dark:bg-sky-950/70 text-sky-600 dark:text-sky-400';
+        iconBg = 'bg-sky-500/10 text-sky-600 dark:text-sky-400';
         amountClass = 'text-sky-600 dark:text-sky-400';
         sign = '';
       } else if (tx.type === 'debt') {
         icon = '📒';
         const isIn = tx.subType === 'terima_bayar' || tx.subType === 'utang';
-        iconBg = 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400';
+        iconBg = 'bg-blue-600/10 text-blue-700 dark:text-blue-300';
         amountClass = isIn ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400';
         sign = isIn ? '+' : '-';
+      } else {
+        const cat = state.expenseCategories.find((c) => c.name === (tx.category || tx.title));
+        if (cat) icon = cat.icon;
+      }
+      if (tx.type === 'income') {
+        const cat = state.incomeCategories.find((c) => c.name === (tx.category || tx.title));
+        if (cat) icon = cat.icon;
       }
 
-      const clickableAttr = tx.contactId ? `onclick="openContactProfile('${tx.contactId}')"` : '';
-
       return `
-        <div ${clickableAttr} class="wf-card bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2.5 ${tx.contactId ? 'cursor-pointer hover:border-indigo-400' : ''}">
+        <button type="button" onclick="openTxDetailSheet('${tx.id}')" class="wf-card glass w-full text-left p-3 rounded-2xl border flex items-center justify-between gap-2.5 hover:brightness-[1.03] active:scale-[0.995] transition">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-9 h-9 rounded-xl ${iconBg} flex items-center justify-center text-sm shrink-0">${icon}</div>
+            <div class="w-10 h-10 rounded-2xl ${iconBg} flex items-center justify-center text-base shrink-0">${icon}</div>
             <div class="min-w-0">
               <p class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(tx.title)}</p>
-              <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(tx.note || '-')} • <span class="font-medium text-slate-600 dark:text-slate-300">${escapeHtml(tx.walletLabel)}</span></p>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(tx.note || '-')} • <span class="font-medium text-slate-600 dark:text-slate-300">${escapeHtml(getTxWalletLabel(tx))}</span></p>
             </div>
           </div>
           <div class="text-right shrink-0">
             <p class="text-xs font-extrabold ${amountClass}">${sign}${formatRupiah(tx.amount)}</p>
             <p class="text-[9px] text-slate-400 dark:text-slate-500 mt-0.5">${escapeHtml(tx.timestamp)}</p>
           </div>
+        </button>
+      `;
+    }
+
+    /* =========================================================================
+       TRANSAKSI: NORMALISASI, EFEK SALDO, DETAIL, EDIT & HAPUS
+       ========================================================================= */
+    const DEBT_KIND_TITLES = { piutang: 'Piutang', utang: 'Utang', terima_bayar: 'Terima Cicilan', bayar_utang: 'Bayar Utang' };
+    const DEBT_KIND_LABELS = { piutang: 'Piutang Baru', utang: 'Utang Baru', terima_bayar: 'Terima Pembayaran', bayar_utang: 'Bayar Utang' };
+    // Efek ke saldo dompet: piutang = uang keluar, utang = uang masuk, dst.
+    const DEBT_WALLET_SIGN = { piutang: -1, utang: 1, terima_bayar: 1, bayar_utang: -1 };
+
+    function buildDebtTitle(kind, contactName) {
+      return `${DEBT_KIND_TITLES[kind] || 'Catatan'}: ${contactName}`;
+    }
+
+    function findWalletIdByName(name) {
+      const n = String(name || '').trim();
+      if (!n) return '';
+      if (n === 'Tanpa Mutasi Dompet') return 'none';
+      return state.wallets.find((w) => w.name === n)?.id || '';
+    }
+
+    // Transaksi lama (versi 1.0) hanya menyimpan label teks. Lengkapi ID dompet/metode/kategori.
+    function normalizeTx(tx) {
+      if (!tx) return tx;
+      const label = String(tx.walletLabel || '');
+      if (tx.type === 'expense' || tx.type === 'income') {
+        const parts = label.split(' • ');
+        if (!tx.method) tx.method = parts.length > 1 ? parts[0] : 'Tunai / Manual';
+        if (!tx.walletId) tx.walletId = findWalletIdByName(parts[parts.length - 1]);
+        if (!tx.category) tx.category = tx.title;
+      } else if (tx.type === 'transfer') {
+        const [from, to] = label.split(' → ');
+        if (!tx.fromWalletId) tx.fromWalletId = findWalletIdByName(from);
+        if (!tx.toWalletId) tx.toWalletId = findWalletIdByName(to);
+      } else if (tx.type === 'debt') {
+        const contact = state.contacts.find((c) => c.id === tx.contactId);
+        const entry = contact?.entries.find((e) => e.id === tx.ledgerId);
+        if (entry) {
+          if (!tx.walletId) tx.walletId = entry.walletId || 'none';
+          if (!tx.method) tx.method = entry.method || 'Tunai / Manual';
+        } else {
+          const parts = label.split(' • ');
+          if (!tx.walletId) tx.walletId = parts.length > 1 ? findWalletIdByName(parts[1]) || 'none' : 'none';
+          if (!tx.method) tx.method = parts[0] || 'Tunai / Manual';
+        }
+      }
+      return tx;
+    }
+
+    function getTxWalletLabel(tx) {
+      if (tx.type === 'transfer' && tx.fromWalletId && tx.toWalletId) {
+        return `${getWalletName(tx.fromWalletId)} → ${getWalletName(tx.toWalletId)}`;
+      }
+      if ((tx.type === 'expense' || tx.type === 'income') && tx.walletId) {
+        return `${tx.method || '-'} • ${getWalletName(tx.walletId)}`;
+      }
+      if (tx.type === 'debt' && tx.walletId) {
+        return tx.walletId === 'none' ? tx.method || '-' : `${tx.method || '-'} • ${getWalletName(tx.walletId)}`;
+      }
+      return tx.walletLabel || '-';
+    }
+
+    function getTxWalletEffects(tx) {
+      const amt = Number(tx.amount) || 0;
+      if (tx.type === 'expense') return [[tx.walletId, -amt]];
+      if (tx.type === 'income') return [[tx.walletId, amt]];
+      if (tx.type === 'transfer') return [[tx.fromWalletId, -amt], [tx.toWalletId, amt]];
+      if (tx.type === 'debt') return [[tx.walletId, (DEBT_WALLET_SIGN[tx.subType] || 0) * amt]];
+      return [];
+    }
+
+    // direction 1 = terapkan, -1 = batalkan (untuk edit / hapus)
+    function applyTxWalletEffects(tx, direction = 1) {
+      getTxWalletEffects(tx).forEach(([walletId, delta]) => {
+        if (!walletId || walletId === 'none') return;
+        const w = state.wallets.find((x) => x.id === walletId);
+        if (w) w.balance = (Number(w.balance) || 0) + delta * direction;
+      });
+    }
+
+    function deleteTransactionCore(txId) {
+      const tx = state.transactions.find((t) => t.id === txId);
+      if (!tx) return;
+      normalizeTx(tx);
+      applyTxWalletEffects(tx, -1);
+      if (tx.type === 'debt' && tx.ledgerId) {
+        const contact = state.contacts.find((c) => c.id === tx.contactId);
+        if (contact) contact.entries = contact.entries.filter((e) => e.id !== tx.ledgerId);
+      }
+      state.transactions = state.transactions.filter((t) => t.id !== txId);
+    }
+
+    // Hapus satu catatan buku besar beserta transaksinya; catatan lama tanpa transaksi tetap dibatalkan efek saldonya
+    function deleteLedgerEntryCore(contactId, entryId) {
+      const tx = state.transactions.find((t) => t.ledgerId === entryId);
+      if (tx) {
+        deleteTransactionCore(tx.id);
+        return;
+      }
+      const contact = state.contacts.find((c) => c.id === contactId);
+      const entry = contact?.entries.find((e) => e.id === entryId);
+      if (!entry) return;
+      if (entry.walletId && entry.walletId !== 'none') {
+        const w = state.wallets.find((x) => x.id === entry.walletId);
+        if (w) w.balance -= (DEBT_WALLET_SIGN[entry.kind] || 0) * entry.amount;
+      }
+      contact.entries = contact.entries.filter((e) => e.id !== entryId);
+    }
+
+    function confirmDeleteTransaction(txId) {
+      const tx = state.transactions.find((t) => t.id === txId);
+      if (!tx) return;
+      openConfirmSheet({
+        title: 'Hapus transaksi ini?',
+        message: `<strong>${escapeHtml(tx.title)}</strong> (${formatRupiah(tx.amount)}) akan dihapus dan saldo dompet terkait dikembalikan.`,
+        confirmLabel: 'Hapus',
+        danger: true,
+        onConfirm: () => {
+          deleteTransactionCore(txId);
+          persistUserState();
+          render();
+          showToast('Transaksi dihapus', '🗑️');
+        }
+      });
+    }
+
+    function openTxDetailSheet(txId) {
+      const tx = state.transactions.find((t) => t.id === txId);
+      if (!tx) return;
+      normalizeTx(tx);
+      const typeLabel = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer' }[tx.type] || DEBT_KIND_LABELS[tx.subType] || 'Utang/Piutang';
+      const contact = tx.contactId ? state.contacts.find((c) => c.id === tx.contactId) : null;
+      const rows = [['Jenis', typeLabel], ['Waktu', tx.timestamp]];
+      if (tx.type === 'expense' || tx.type === 'income') {
+        rows.push(['Kategori', tx.category || tx.title], ['Dompet', getWalletName(tx.walletId)], ['Metode', tx.method || '-']);
+      } else if (tx.type === 'transfer') {
+        rows.push(['Dari', getWalletName(tx.fromWalletId)], ['Ke', getWalletName(tx.toWalletId)]);
+      } else if (tx.type === 'debt') {
+        rows.push(['Kontak', contact ? contact.name : '(kontak terhapus)'], ['Dompet', getWalletName(tx.walletId)], ['Metode', tx.method || '-']);
+      }
+      rows.push(['Catatan', tx.note || '-']);
+
+      const overlay = document.getElementById('overlayContainer');
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
+      overlay.innerHTML = `
+        <div onclick="closeOverlay()" class="flex-1"></div>
+        <div class="glass-strong border-t rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up">
+          <div class="mx-auto w-10 h-1 rounded-full bg-slate-400/40"></div>
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Detail Transaksi</h2>
+            <button onclick="closeOverlay()" aria-label="Tutup" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
+          </div>
+          <div class="text-center py-1">
+            <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(tx.title)}</p>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">${formatRupiah(tx.amount)}</p>
+          </div>
+          <div class="rounded-2xl bg-white/50 dark:bg-white/5 border border-white/60 dark:border-white/10 divide-y divide-slate-200/60 dark:divide-white/5">
+            ${rows.map(([k, v]) => `<div class="flex justify-between gap-3 px-3 py-2 text-xs"><span class="text-slate-500 dark:text-slate-400 shrink-0">${k}</span><span class="font-semibold text-slate-900 dark:text-white text-right break-words min-w-0">${escapeHtml(v)}</span></div>`).join('')}
+          </div>
+          ${contact ? `<button onclick="openContactProfile('${contact.id}')" class="w-full py-2 rounded-xl bg-blue-600/10 text-blue-700 dark:text-blue-300 text-xs font-bold">📒 Lihat Buku Besar ${escapeHtml(contact.name)}</button>` : ''}
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="confirmDeleteTransaction('${tx.id}')" class="py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold border border-rose-500/20">🗑️ Hapus</button>
+            <button onclick="openInputSheet('${tx.type}', null, '${tx.id}')" class="py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/25">✎ Edit</button>
+          </div>
         </div>
       `;
+    }
+
+    function openLedgerEntrySheet(contactId, entryId) {
+      const tx = state.transactions.find((t) => t.ledgerId === entryId);
+      if (tx) {
+        openTxDetailSheet(tx.id);
+        return;
+      }
+      const contact = state.contacts.find((c) => c.id === contactId);
+      const entry = contact?.entries.find((e) => e.id === entryId);
+      if (!entry) return;
+      openConfirmSheet({
+        title: 'Hapus catatan ini?',
+        message: `Catatan lama ini tidak punya data transaksi sehingga tidak bisa diedit. Hapus <strong>${escapeHtml(entry.note)}</strong> (${formatRupiah(entry.amount)})?`,
+        confirmLabel: 'Hapus',
+        danger: true,
+        onConfirm: () => {
+          deleteLedgerEntryCore(contactId, entryId);
+          persistUserState();
+          render();
+          showToast('Catatan dihapus', '🗑️');
+        }
+      });
     }
 
     function renderTransactionsScreen() {
@@ -1293,25 +1675,25 @@
             </div>
           </div>
 
-          <div class="wf-card bg-white dark:bg-slate-900 rounded-2xl p-2 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-            <button onclick="shiftSelectedMonth(-1)" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center">◀</button>
+          <div class="wf-card glass rounded-2xl p-2 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+            <button onclick="shiftSelectedMonth(-1)" class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center">◀</button>
             <div class="text-center">
               <p class="text-xs font-extrabold text-slate-900 dark:text-white">📅 ${formatMonthYearLabel(state.selectedMonth)}</p>
               <p class="text-[10px] text-slate-400 dark:text-slate-500">${monthTx.length} mutasi tercatat</p>
             </div>
-            <button onclick="shiftSelectedMonth(1)" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center">▶</button>
+            <button onclick="shiftSelectedMonth(1)" class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center">▶</button>
           </div>
 
           <div class="grid grid-cols-3 gap-1.5">
-            <div class="wf-card bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 rounded-2xl p-2.5">
+            <div class="wf-card backdrop-blur-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 rounded-2xl p-2.5">
               <p class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Masuk</p>
               <p class="text-[11px] font-extrabold text-emerald-900 dark:text-emerald-200 mt-0.5 truncate">${formatRupiah(monthlyIncome)}</p>
             </div>
-            <div class="wf-card bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 rounded-2xl p-2.5">
+            <div class="wf-card backdrop-blur-xl bg-rose-50/60 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 rounded-2xl p-2.5">
               <p class="text-[9px] font-bold uppercase text-rose-700 dark:text-rose-400">Keluar</p>
               <p class="text-[11px] font-extrabold text-rose-900 dark:text-rose-200 mt-0.5 truncate">${formatRupiah(monthlyExpense)}</p>
             </div>
-            <div class="wf-card bg-slate-100/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5">
+            <div class="wf-card glass border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5">
               <p class="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400">Selisih</p>
               <p class="text-[11px] font-extrabold ${monthlyDiff >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600 dark:text-rose-400'} mt-0.5 truncate">
                 ${monthlyDiff >= 0 ? '+' : '-'}${formatRupiah(monthlyDiff)}
@@ -1329,7 +1711,7 @@
                     class="px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition ${
                       active
                         ? 'wf-btn-primary bg-indigo-600 text-white shadow-sm'
-                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
+                        : 'glass text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
                     }"
                   >
                     ${f.label}
@@ -1343,7 +1725,7 @@
             ${
               filtered.length
                 ? filtered.map((tx) => renderTransactionItemCard(tx)).join('')
-                : `<div class="wf-card bg-white dark:bg-slate-900 rounded-2xl p-6 text-center border border-slate-200 dark:border-slate-800">
+                : `<div class="wf-card glass rounded-2xl p-6 text-center border border-slate-200 dark:border-slate-800">
                     <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Belum ada mutasi pada bulan ${formatMonthYearLabel(state.selectedMonth)}</p>
                   </div>`
             }
@@ -1389,11 +1771,11 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <div class="wf-card bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 rounded-2xl p-2.5">
+            <div class="wf-card backdrop-blur-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 rounded-2xl p-2.5">
               <p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">Total Piutang</p>
               <p class="text-sm font-extrabold text-emerald-900 dark:text-emerald-200 mt-0.5">${formatRupiah(totalPiutang)}</p>
             </div>
-            <div class="wf-card bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 rounded-2xl p-2.5">
+            <div class="wf-card backdrop-blur-xl bg-rose-50/60 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 rounded-2xl p-2.5">
               <p class="text-[10px] font-bold text-rose-700 dark:text-rose-400">Total Utang</p>
               <p class="text-sm font-extrabold text-rose-900 dark:text-rose-200 mt-0.5">${formatRupiah(totalUtang)}</p>
             </div>
@@ -1403,14 +1785,15 @@
             <input
               type="text"
               value="${escapeHtml(state.contactSearch)}"
+              id="contactSearchInput"
               oninput="state.contactSearch = this.value; render()"
               placeholder="Cari nama kontak..."
-              class="wf-card w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl pl-9 pr-3 py-2.5 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+              class="wf-card w-full glass border border-slate-200 dark:border-slate-800 rounded-2xl pl-9 pr-3 py-2.5 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
             />
             <span class="absolute left-3 top-2.5 text-slate-400 text-xs">🔍</span>
           </div>
 
-          <div class="grid grid-cols-4 gap-1 bg-slate-200/70 dark:bg-slate-900 p-1 rounded-2xl">
+          <div class="grid grid-cols-4 gap-1 bg-slate-900/5 dark:bg-white/5 backdrop-blur p-1 rounded-2xl">
             ${subTabs
               .map((st) => {
                 const active = state.contactFilter === st.id;
@@ -1419,7 +1802,7 @@
                     onclick="state.contactFilter='${st.id}'; render()"
                     class="py-1.5 rounded-xl text-[11px] font-bold transition ${
                       active
-                        ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                        ? 'bg-white dark:bg-blue-600 text-blue-700 dark:text-white shadow-md'
                         : 'text-slate-500 dark:text-slate-400'
                     }"
                   >
@@ -1439,7 +1822,7 @@
                       const isPiutang = c.net > 0;
                       const badgeText = isLunas ? 'LUNAS' : isPiutang ? 'PIUTANG' : 'UTANG';
                       const badgeStyle = isLunas
-                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                        ? 'bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-400'
                         : isPiutang
                         ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400'
                         : 'bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-400';
@@ -1451,7 +1834,7 @@
                       const initial = (c.name || 'K').charAt(0).toUpperCase();
 
                       return `
-                        <div class="wf-card w-full bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2">
+                        <div class="wf-card w-full glass p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2">
                           <button onclick="openContactProfile('${c.id}')" class="flex items-center gap-3 min-w-0 flex-1 text-left">
                             <div class="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-extrabold text-sm flex items-center justify-center shrink-0">
                               ${escapeHtml(initial)}
@@ -1470,13 +1853,13 @@
                               <p class="text-xs font-extrabold ${amountColor}">${formatRupiah(c.net)}</p>
                               <p class="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">Buku Besar →</p>
                             </div>
-                            <button onclick="openEditContactModal('${c.id}')" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs">✎</button>
+                            <button onclick="openEditContactModal('${c.id}')" class="w-8 h-8 rounded-xl bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs">✎</button>
                           </div>
                         </div>
                       `;
                     })
                     .join('')
-                : `<div class="wf-card bg-white dark:bg-slate-900 rounded-2xl p-6 text-center border border-slate-200 dark:border-slate-800 space-y-2">
+                : `<div class="wf-card glass rounded-2xl p-6 text-center border border-slate-200 dark:border-slate-800 space-y-2">
                     <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Belum ada kontak utang piutang</p>
                     <button onclick="openAddContactModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Tambah Kontak Pertama</button>
                   </div>`
@@ -1505,14 +1888,14 @@
           <div class="flex items-center justify-between pt-1">
             <button onclick="switchTab('debts')" class="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-indigo-600 py-1">← Utang Piutang</button>
             <div class="flex items-center gap-1.5">
-              <button onclick="openEditContactModal('${contact.id}')" class="wf-card px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-bold">✎ Edit</button>
+              <button onclick="openEditContactModal('${contact.id}')" class="wf-card px-2.5 py-1 rounded-xl glass border border-slate-200 dark:border-slate-800 text-[11px] font-bold">✎ Edit</button>
               <button onclick="toggleBulkDeleteMode()" class="text-[11px] font-bold px-2.5 py-1 rounded-xl ${state.bulkDeleteMode ? 'bg-rose-600 text-white' : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}">
                 ${state.bulkDeleteMode ? 'Batal' : '🗑️ Hapus'}
               </button>
             </div>
           </div>
 
-          <div class="wf-hero rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4 shadow-md shadow-blue-900/25">
+          <div class="wf-hero hero-glass relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4 shadow-md shadow-blue-900/25">
             <div class="flex items-start justify-between gap-2">
               <div class="flex items-center gap-3">
                 <div class="w-11 h-11 rounded-2xl bg-white/20 text-white font-extrabold text-base flex items-center justify-center shrink-0">
@@ -1535,12 +1918,12 @@
             <button onclick="openSettleModal('${contact.id}')" class="wf-btn-primary col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 px-3 rounded-2xl shadow-sm">
               💳 Bayar / Terima Cicilan
             </button>
-            <button onclick="openWhatsAppModal('${contact.id}')" class="wf-card bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900 font-bold text-[11px] py-2 px-2.5 rounded-xl">
+            <button onclick="openWhatsAppModal('${contact.id}')" class="wf-card glass text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900 font-bold text-[11px] py-2 px-2.5 rounded-xl">
               💬 Kirim WA
             </button>
             <div class="grid grid-cols-2 gap-1.5">
-              <button onclick="openShareLinkModal('${contact.id}')" class="wf-card bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900 font-bold text-[11px] py-2 px-2 rounded-xl">🔗 Link</button>
-              <button onclick="openPdfExportModal('${contact.id}')" class="wf-card bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold text-[11px] py-2 px-2 rounded-xl">📄 PDF</button>
+              <button onclick="shareContactSummary('${contact.id}')" class="wf-card glass text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900 font-bold text-[11px] py-2 px-2 rounded-xl">📤 Bagikan</button>
+              <button onclick="openPdfExportModal('${contact.id}')" class="wf-card glass text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold text-[11px] py-2 px-2 rounded-xl">📄 PDF</button>
             </div>
           </div>
 
@@ -1563,7 +1946,7 @@
               ${
                 (contact.entries || []).length
                   ? [...contact.entries]
-                      .reverse()
+                      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
                       .map((entry) => {
                         const isAdd = entry.kind === 'piutang' || entry.kind === 'utang';
                         const kindLabel =
@@ -1578,8 +1961,8 @@
 
                         return `
                           <div
-                            onclick="${state.bulkDeleteMode ? `toggleSelectLedger('${entry.id}')` : ''}"
-                            class="wf-card bg-white dark:bg-slate-900 p-3 rounded-2xl border ${checked ? 'border-rose-500 ring-1 ring-rose-500' : 'border-slate-200/80 dark:border-slate-800'} shadow-sm flex items-start gap-2.5 ${state.bulkDeleteMode ? 'cursor-pointer' : ''}"
+                            onclick="${state.bulkDeleteMode ? `toggleSelectLedger('${entry.id}')` : `openLedgerEntrySheet('${contact.id}', '${entry.id}')`}"
+                            class="wf-card glass p-3 rounded-2xl border ${checked ? 'border-rose-500 ring-1 ring-rose-500' : 'border-slate-200/80 dark:border-slate-800'} shadow-sm flex items-start gap-2.5 cursor-pointer"
                           >
                             ${state.bulkDeleteMode ? `<input type="checkbox" ${checked ? 'checked' : ''} class="mt-1 rounded text-rose-600 pointer-events-none" />` : ''}
                             <div class="flex-1 min-w-0">
@@ -1600,7 +1983,7 @@
                         `;
                       })
                       .join('')
-                  : `<div class="wf-card bg-white dark:bg-slate-900 rounded-2xl p-5 text-center border border-slate-200 dark:border-slate-800 text-xs text-slate-500">Belum ada catatan untuk ${escapeHtml(contact.name)}.</div>`
+                  : `<div class="wf-card glass rounded-2xl p-5 text-center border border-slate-200 dark:border-slate-800 text-xs text-slate-500">Belum ada catatan untuk ${escapeHtml(contact.name)}.</div>`
               }
             </div>
           </div>
@@ -1625,9 +2008,9 @@
             </div>
           </div>
 
-          <div class="wf-hero rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4 shadow-md shadow-blue-900/25">
+          <div class="wf-hero hero-glass relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4 shadow-md shadow-blue-900/25">
             <p class="text-[11px] text-blue-100">Total Akumulasi Saldo Dompet</p>
-            <p class="text-2xl font-extrabold tracking-tight mt-1">${formatRupiah(totalWallets)}</p>
+            <p class="text-2xl font-extrabold tracking-tight mt-1">${formatRupiahSigned(totalWallets)}</p>
             <div class="mt-3 flex gap-2">
               <button onclick="openInputSheet('transfer')" class="flex-1 bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold py-2 px-3 rounded-xl transition">⇄ Transfer Antar-Dompet</button>
             </div>
@@ -1642,23 +2025,23 @@
                 <div>
                   <div class="flex items-center justify-between mb-1.5 px-1">
                     <h2 class="text-xs font-bold text-slate-700 dark:text-slate-300">${grp} (${items.length})</h2>
-                    <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${formatRupiah(grpTotal)}</span>
+                    <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${formatRupiahSigned(grpTotal)}</span>
                   </div>
                   <div class="space-y-2">
                     ${items
                       .map(
                         (w) => `
-                        <div class="wf-card bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                        <div class="wf-card glass p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
                           <div class="flex items-center gap-2.5">
-                            <span class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base">${w.badge}</span>
+                            <span class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 flex items-center justify-center text-base">${w.badge}</span>
                             <div>
                               <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(w.name)}</p>
                               <p class="text-[10px] text-slate-400">${w.group}</p>
                             </div>
                           </div>
                           <div class="flex items-center gap-2">
-                            <span class="text-xs font-extrabold text-slate-900 dark:text-white">${formatRupiah(w.balance)}</span>
-                            <button onclick="openAdjustWalletModal('${w.id}')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">Koreksi</button>
+                            <span class="text-xs font-extrabold ${w.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${formatRupiahSigned(w.balance)}</span>
+                            <button onclick="openAdjustWalletModal('${w.id}')" class="px-2 py-1 rounded-lg bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold">Ubah</button>
                           </div>
                         </div>
                       `
@@ -1673,68 +2056,121 @@
       `;
     }
 
+    function renderSubpageHeader(title, subtitle, backTab = 'home', backLabel = 'Beranda') {
+      return `
+        <div class="flex items-center justify-between pt-1 gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button onclick="switchTab('${backTab}')" aria-label="Kembali ke ${backLabel}" class="glass border w-9 h-9 rounded-xl flex items-center justify-center text-sm font-extrabold text-slate-700 dark:text-slate-200 shrink-0">←</button>
+            <div class="min-w-0">
+              <h1 class="text-base font-extrabold text-slate-900 dark:text-white truncate">${title}</h1>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${subtitle}</p>
+            </div>
+          </div>
+          ${renderTopActionPills()}
+        </div>
+      `;
+    }
+
+    function renderPasswordField(id, label, autocomplete) {
+      return `
+        <div>
+          <label for="${id}" class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">${label}</label>
+          <div class="relative">
+            <input id="${id}" type="password" autocomplete="${autocomplete}" placeholder="••••••••" class="glass-input border w-full rounded-xl pl-3 pr-11 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
+            <button type="button" aria-label="Tampilkan password" onclick="togglePasswordField('${id}', this)" class="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-sm">👁️</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function getAuthProviders() {
+      return (auth?.currentUser?.providerData || []).map((x) => x.providerId);
+    }
+
     function renderManageAccountScreen() {
       const p = state.userProfile;
       const initial = (p.name || 'P').charAt(0).toUpperCase();
+      const providers = getAuthProviders();
+      const hasPassword = providers.includes('password');
+      const hasGoogle = providers.includes('google.com');
       return `
         <div class="space-y-4">
-          <div class="flex items-center justify-between pt-1">
-            <div>
-              <button onclick="switchTab('home')" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline mb-0.5">← Kembali ke Beranda</button>
-              <h1 class="text-base font-extrabold text-slate-900 dark:text-white">Kelola Akun</h1>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Profil pengguna & PIN keamanan</p>
-            </div>
-            ${renderTopActionPills()}
-          </div>
+          ${renderSubpageHeader('Kelola Akun', 'Profil, password & PIN keamanan')}
 
-          <div class="wf-card bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div class="flex items-center gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div class="w-11 h-11 rounded-2xl bg-blue-700 text-white font-extrabold text-base flex items-center justify-center shrink-0">
+          <section class="glass border rounded-3xl p-4 space-y-3">
+            <div class="flex items-center gap-3 pb-3 border-b border-slate-300/40 dark:border-white/10">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-900 text-white font-extrabold text-lg flex items-center justify-center shrink-0 shadow-lg shadow-blue-700/30">
                 ${escapeHtml(initial)}
               </div>
               <div class="min-w-0">
                 <p class="text-sm font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.name)}</p>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(p.email)}</p>
+                <div class="flex gap-1 mt-1">
+                  ${hasPassword ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-blue-600/10 text-blue-700 dark:text-blue-300">Email & Password</span>' : ''}
+                  ${hasGoogle ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300">Google</span>' : ''}
+                </div>
               </div>
             </div>
 
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">Nama Pengguna</label>
-              <input id="accNameInput" type="text" value="${escapeHtml(p.name)}" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white" />
+              <label for="accNameInput" class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">Nama Pengguna</label>
+              <input id="accNameInput" type="text" maxlength="60" value="${escapeHtml(p.name)}" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
             </div>
 
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">Footer Otomatis Pesan WhatsApp KasKu</label>
-              <input id="accWaFooterInput" type="text" value="${escapeHtml(p.waFooter)}" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 dark:text-white" />
+              <label for="accWaFooterInput" class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">Footer Otomatis Pesan WhatsApp</label>
+              <input id="accWaFooterInput" type="text" value="${escapeHtml(p.waFooter)}" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-medium text-slate-900 dark:text-white" />
             </div>
 
-            <button onclick="saveAccountProfile()" class="wf-btn-primary w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition">
+            <button onclick="saveAccountProfile()" class="wf-btn-primary w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/25 transition">
               Simpan Perubahan Profil
             </button>
-          </div>
+          </section>
 
-          <div class="wf-card bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <section class="glass border rounded-3xl p-4 space-y-3">
+            <div>
+              <h2 class="text-xs font-extrabold text-slate-900 dark:text-white">🔑 ${hasPassword ? 'Ubah Password' : 'Buat Password'}</h2>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                ${hasPassword
+                  ? 'Masukkan password saat ini untuk verifikasi.'
+                  : 'Akun ini masuk lewat Google. Buat password supaya bisa juga masuk pakai email & password.'}
+              </p>
+            </div>
+            ${hasPassword ? renderPasswordField('accCurrentPw', 'Password Saat Ini', 'current-password') : ''}
+            ${renderPasswordField('accNewPw', 'Password Baru (min. 6 karakter)', 'new-password')}
+            ${renderPasswordField('accConfirmPw', 'Ulangi Password Baru', 'new-password')}
+            <button id="accPwBtn" onclick="changeAccountPassword()" class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white/10 hover:bg-slate-800 text-white text-xs font-bold transition">
+              ${hasPassword ? 'Simpan Password Baru' : 'Buat Password'}
+            </button>
+            ${hasPassword ? `<button onclick="handleForgotPassword(state.userProfile.email)" class="w-full text-[11px] font-bold text-blue-700 dark:text-blue-300 hover:underline">Lupa password saat ini? Kirim link reset ke email</button>` : ''}
+          </section>
+
+          <section class="glass border rounded-3xl p-4 space-y-3">
             <div class="flex items-center justify-between">
               <div>
                 <h2 class="text-xs font-extrabold text-slate-900 dark:text-white">🔢 PIN Kunci Aplikasi</h2>
                 <p class="text-[10px] text-slate-500 dark:text-slate-400">6 digit PIN untuk mengunci layar aplikasi</p>
               </div>
               <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" ${p.pinEnabled ? 'checked' : ''} onchange="state.userProfile.pinEnabled = this.checked; persistUserState(); render()" class="w-4 h-4 rounded text-indigo-600" />
+                <input type="checkbox" ${p.pinEnabled ? 'checked' : ''} onchange="togglePinEnabled(this.checked)" class="w-4 h-4 rounded accent-blue-600" />
                 <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${p.pinEnabled ? 'Aktif' : 'Nonaktif'}</span>
               </label>
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">PIN Baru (6 Digit)</label>
-                <input id="accNewPinInput" type="password" maxlength="6" inputmode="numeric" value="${escapeHtml(p.appPin)}" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono tracking-widest text-slate-900 dark:text-white" />
+                <label for="accNewPinInput" class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">PIN Baru (6 Digit)</label>
+                <div class="relative">
+                  <input id="accNewPinInput" type="password" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="••••••" class="glass-input border w-full rounded-xl pl-3 pr-10 py-2 text-xs font-mono tracking-widest text-slate-900 dark:text-white" />
+                  <button type="button" aria-label="Tampilkan PIN" onclick="togglePasswordField('accNewPinInput', this)" class="absolute inset-y-0 right-0 w-10 flex items-center justify-center text-sm">👁️</button>
+                </div>
               </div>
               <div class="flex items-end">
-                <button onclick="saveAccountPin()" class="w-full py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold">Simpan PIN</button>
+                <button onclick="saveAccountPin()" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Simpan PIN</button>
               </div>
             </div>
-          </div>
+            ${p.appPin === '123456' ? '<p class="text-[10px] text-amber-700 dark:text-amber-300 font-semibold">PIN masih bawaan (123456). Ganti dulu sebelum mengaktifkan.</p>' : ''}
+          </section>
         </div>
       `;
     }
@@ -1752,17 +2188,17 @@
             ${renderTopActionPills()}
           </div>
 
-          <div class="wf-card bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <div class="wf-card glass rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex items-center justify-between">
               <h2 class="text-xs font-extrabold text-slate-900 dark:text-white">🏷️ Daftar Kategori</h2>
               <button onclick="openCategoryModal('add')" class="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">+ Kategori</button>
             </div>
 
-            <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-              <button onclick="state.settingsCategoryTab='expense'; render()" class="py-1.5 rounded-lg text-[11px] font-bold ${state.settingsCategoryTab === 'expense' ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-sm' : 'text-slate-500'}">
+            <div class="grid grid-cols-2 gap-1 bg-slate-900/5 dark:bg-white/10 p-1 rounded-xl">
+              <button onclick="state.settingsCategoryTab='expense'; render()" class="py-1.5 rounded-lg text-[11px] font-bold ${state.settingsCategoryTab === 'expense' ? 'glass text-rose-600 shadow-sm' : 'text-slate-500'}">
                 Pengeluaran (${state.expenseCategories.length})
               </button>
-              <button onclick="state.settingsCategoryTab='income'; render()" class="py-1.5 rounded-lg text-[11px] font-bold ${state.settingsCategoryTab === 'income' ? 'bg-white dark:bg-slate-900 text-emerald-600 shadow-sm' : 'text-slate-500'}">
+              <button onclick="state.settingsCategoryTab='income'; render()" class="py-1.5 rounded-lg text-[11px] font-bold ${state.settingsCategoryTab === 'income' ? 'glass text-emerald-600 shadow-sm' : 'text-slate-500'}">
                 Pemasukan (${state.incomeCategories.length})
               </button>
             </div>
@@ -1771,13 +2207,13 @@
               ${catList
                 .map(
                   (cat) => `
-                  <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70">
+                  <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/50 dark:bg-white/5 border border-white/60 dark:border-white/10">
                     <div class="flex items-center gap-2 min-w-0">
                       <span class="text-base">${cat.icon}</span>
                       <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(cat.name)}</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                      <button onclick="openCategoryModal('edit', '${cat.id}')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">Ubah</button>
+                      <button onclick="openCategoryModal('edit', '${cat.id}')" class="px-2 py-1 rounded-lg glass border border-slate-200 dark:border-slate-700 text-[10px] font-bold">Ubah</button>
                       <button onclick="deleteCategory('${cat.id}')" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-[10px] font-bold text-rose-600">Hapus</button>
                     </div>
                   </div>
@@ -1792,43 +2228,61 @@
 
     function renderAppSettingsScreen() {
       const p = state.userProfile;
+      const isDark = state.themeMode === 'dark';
+      const notifSupported = 'Notification' in window;
+      const notifPerm = notifSupported ? Notification.permission : 'unsupported';
       return `
         <div class="space-y-4">
-          <div class="flex items-center justify-between pt-1">
+          ${renderSubpageHeader('Pengaturan', 'Tampilan, data & notifikasi')}
+
+          <section class="glass border rounded-3xl p-4 space-y-3">
             <div>
-              <button onclick="switchTab('home')" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline mb-0.5">← Kembali ke Beranda</button>
-              <h1 class="text-base font-extrabold text-slate-900 dark:text-white">Pengaturan</h1>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Notifikasi pengingat catat & personalisasi</p>
+              <h2 class="text-xs font-extrabold text-slate-900 dark:text-white">🎨 Tampilan</h2>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400">Pilih mode terang atau gelap</p>
             </div>
-            ${renderTopActionPills()}
-          </div>
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-900/5 dark:bg-white/5">
+              <button onclick="setThemeMode('light')" class="py-2.5 rounded-xl text-xs font-bold transition ${!isDark ? 'bg-white text-blue-700 shadow-md' : 'text-slate-500 dark:text-slate-400'}">☀️ Light Mode</button>
+              <button onclick="setThemeMode('dark')" class="py-2.5 rounded-xl text-xs font-bold transition ${isDark ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-500 dark:text-slate-400'}">🌙 Dark Mode</button>
+            </div>
+          </section>
 
-          <div class="wf-card bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div class="flex items-center gap-2">
-              <span class="text-base text-emerald-600">🔔</span>
-              <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Notifikasi Layar Kunci HP (Push)</h2>
+          <section class="glass border rounded-3xl p-2">
+            <button onclick="switchTab('backup')" class="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-white/40 dark:hover:bg-white/5 text-left transition">
+              <span class="w-10 h-10 rounded-2xl bg-blue-600/10 text-lg flex items-center justify-center shrink-0">💾</span>
+              <span class="flex-1 min-w-0">
+                <span class="block text-xs font-extrabold text-slate-900 dark:text-white">Backup & Restore</span>
+                <span class="block text-[11px] text-slate-500 dark:text-slate-400 truncate">Terakhir backup: ${escapeHtml(state.lastBackupAt)}</span>
+              </span>
+              <span class="text-lg text-slate-400">›</span>
+            </button>
+          </section>
+
+          <section class="glass border rounded-3xl p-4 space-y-3">
+            <div>
+              <h2 class="text-xs font-extrabold text-slate-900 dark:text-white">🔔 Notifikasi Pengingat</h2>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400">
+                ${notifPerm === 'unsupported'
+                  ? 'Browser ini tidak mendukung notifikasi.'
+                  : notifPerm === 'denied'
+                  ? 'Izin notifikasi diblokir. Aktifkan lewat pengaturan situs di browser.'
+                  : 'Pengingat muncul saat KasKu dibuka dan belum ada catatan dalam 24 jam.'}
+              </p>
             </div>
 
-            <label class="rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-3 flex items-center justify-between gap-3 cursor-pointer">
+            <label class="rounded-2xl bg-white/40 dark:bg-white/5 border border-white/60 dark:border-white/10 p-3 flex items-center justify-between gap-3 cursor-pointer">
               <div class="min-w-0">
-                <p class="text-xs font-extrabold text-slate-900 dark:text-white">Pengingat Catat Pengeluaran Harian</p>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Ingatkan ringan jika belum ada transaksi tercatat dalam 24 jam.</p>
+                <p class="text-xs font-extrabold text-slate-900 dark:text-white">Pengingat Catat Harian</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Ingatkan jika belum ada transaksi dalam 24 jam.</p>
               </div>
-              <input
-                type="checkbox"
-                ${p.dailyLogReminder ? 'checked' : ''}
-                onchange="state.userProfile.dailyLogReminder = this.checked; persistUserState(); showToast('Pengaturan pengingat disimpan', '🔔')"
-                class="w-5 h-5 rounded-md accent-emerald-600 shrink-0"
-              />
+              <input type="checkbox" ${p.dailyLogReminder ? 'checked' : ''} onchange="state.userProfile.dailyLogReminder = this.checked; persistUserState(); showToast('Pengaturan pengingat disimpan', '🔔')" class="w-5 h-5 rounded-md accent-blue-600 shrink-0" />
             </label>
 
-            <button
-              onclick="togglePushNotification()"
-              class="wf-btn-primary w-full py-2.5 rounded-xl ${p.pushNotificationActive ? 'bg-slate-800 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} text-xs font-bold transition"
-            >
-              ${p.pushNotificationActive ? 'Matikan Notifikasi HP' : 'Aktifkan Notifikasi HP'}
+            <button onclick="togglePushNotification()" ${notifPerm === 'unsupported' ? 'disabled' : ''} class="w-full py-2.5 rounded-xl ${p.pushNotificationActive ? 'bg-slate-800 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/25'} text-xs font-bold transition disabled:opacity-50">
+              ${p.pushNotificationActive ? 'Matikan Notifikasi' : 'Aktifkan Notifikasi'}
             </button>
-          </div>
+          </section>
+
+          ${renderBrandFooter(true)}
         </div>
       `;
     }
@@ -1862,16 +2316,16 @@
             ${renderTopActionPills()}
           </div>
 
-          <div class="wf-card bg-white dark:bg-slate-900 rounded-2xl p-2 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <button onclick="shiftSelectedMonth(-1)" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs">◀</button>
+          <div class="wf-card glass rounded-2xl p-2 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <button onclick="shiftSelectedMonth(-1)" class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 font-bold text-xs">◀</button>
             <div class="text-center">
               <p class="text-xs font-extrabold">📅 ${formatMonthYearLabel(state.selectedMonth)}</p>
               <p class="text-[10px] text-slate-400">${rows.length} baris</p>
             </div>
-            <button onclick="shiftSelectedMonth(1)" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs">▶</button>
+            <button onclick="shiftSelectedMonth(1)" class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 font-bold text-xs">▶</button>
           </div>
 
-          <div class="wf-card bg-white dark:bg-slate-900 rounded-3xl p-3.5 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+          <div class="wf-card glass rounded-3xl p-3.5 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
             <div class="flex justify-between"><span>Pemasukan:</span><strong class="text-emerald-600">${formatRupiah(incomeTotal)}</strong></div>
             <div class="flex justify-between"><span>Pengeluaran:</span><strong class="text-rose-600">${formatRupiah(expenseTotal)}</strong></div>
             <div class="flex justify-between pt-1 border-t border-slate-100 dark:border-slate-800"><span>Selisih:</span><strong>${netFlow >= 0 ? '+' : '-'}${formatRupiah(netFlow)}</strong></div>
@@ -1914,7 +2368,7 @@
             <td>${escapeHtml(r.type.toUpperCase())}</td>
             <td>${escapeHtml(r.title)}</td>
             <td>${escapeHtml(r.note || '-')}</td>
-            <td>${escapeHtml(r.walletLabel)}</td>
+            <td>${escapeHtml(getTxWalletLabel(r))}</td>
             <td>${r.amount}</td>
           </tr>`
         )
@@ -1939,15 +2393,17 @@
     function openMonthlyPdfPreviewModal() {
       const fileName = `Laporan_KasKu_${state.selectedMonth}.pdf`;
       state.pendingPdfFileName = fileName;
+      state.pendingPdfJob = { kind: 'monthly' };
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
+        <div class="glass-strong rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-extrabold">📄 Ekspor Laporan PDF</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
           <p class="text-xs text-slate-500">Nama file: <strong class="font-mono">${escapeHtml(fileName)}</strong></p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Jendela cetak akan terbuka. Pilih <strong>Simpan sebagai PDF</strong> sebagai printer.</p>
           <button onclick="confirmPdfDownload()" class="w-full py-3 rounded-2xl bg-rose-600 text-white font-bold text-xs">⬇️ Unduh ${escapeHtml(fileName)}</button>
         </div>
       `;
@@ -1956,24 +2412,32 @@
     function renderBackupScreen() {
       return `
         <div class="space-y-4">
-          <div class="flex items-center justify-between pt-1">
-            <div>
-              <button onclick="switchTab('home')" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline mb-0.5">← Kembali ke Beranda</button>
-              <h1 class="text-base font-extrabold text-slate-900 dark:text-white">Backup Data Mandiri</h1>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Cadangkan & pulihkan data akun via JSON</p>
-            </div>
-            ${renderTopActionPills()}
-          </div>
+          ${renderSubpageHeader('Backup & Restore', 'Cadangkan & pulihkan data via file JSON', 'settings', 'Pengaturan')}
 
-          <div class="wf-card bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 space-y-3">
-            <p class="text-xs font-extrabold">💾 Snapshot Data Akun</p>
-            <p class="text-[10px] text-slate-500">Terakhir backup: <strong>${escapeHtml(state.lastBackupAt)}</strong></p>
-            <button onclick="downloadJsonBackup()" class="w-full py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs">⬇️ Unduh File Backup (.JSON)</button>
-            <label class="block w-full cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-3.5 text-center text-xs font-bold">
-              📂 Pulihkan Data dari File (.JSON)
+          <section class="glass border rounded-3xl p-4 space-y-3">
+            <div class="flex items-center gap-3">
+              <span class="w-11 h-11 rounded-2xl bg-blue-600/10 text-xl flex items-center justify-center">💾</span>
+              <div>
+                <p class="text-xs font-extrabold text-slate-900 dark:text-white">Backup Data</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">Terakhir backup: <strong>${escapeHtml(state.lastBackupAt)}</strong></p>
+              </div>
+            </div>
+            <button onclick="downloadJsonBackup()" class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/25">⬇️ Unduh File Backup (.JSON)</button>
+          </section>
+
+          <section class="glass border rounded-3xl p-4 space-y-3">
+            <div class="flex items-center gap-3">
+              <span class="w-11 h-11 rounded-2xl bg-amber-500/15 text-xl flex items-center justify-center">♻️</span>
+              <div>
+                <p class="text-xs font-extrabold text-slate-900 dark:text-white">Restore Data</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">Data sekarang akan diganti isi file backup</p>
+              </div>
+            </div>
+            <label class="block w-full cursor-pointer rounded-2xl border-2 border-dashed border-blue-300/70 dark:border-white/15 bg-white/30 dark:bg-white/5 p-3.5 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+              📂 Pilih File Backup (.JSON)
               <input type="file" accept=".json,application/json" onchange="handleRestoreJsonFile(event)" class="hidden" />
             </label>
-          </div>
+          </section>
         </div>
       `;
     }
@@ -1995,23 +2459,35 @@
     }
 
     function handleRestoreJsonFile(event) {
-      const file = event.target?.files?.[0];
+      const input = event.target;
+      const file = input?.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = async function (e) {
+      reader.onload = function (e) {
+        input.value = '';
+        let parsed;
         try {
-          const parsed = JSON.parse(e.target.result);
-          if (!Array.isArray(parsed.wallets) || !Array.isArray(parsed.contacts) || !Array.isArray(parsed.transactions)) {
-            showToast('Format JSON tidak valid', '⚠️');
-            return;
-          }
-          applyLoadedUserData(parsed, auth?.currentUser || { uid: currentUid, email: state.userProfile.email });
-          await persistUserState();
-          render();
-          showToast('Data berhasil dipulihkan', '♻️');
+          parsed = JSON.parse(e.target.result);
         } catch (err) {
           showToast('Gagal membaca file JSON', '⚠️');
+          return;
         }
+        if (!Array.isArray(parsed.wallets) || !Array.isArray(parsed.contacts) || !Array.isArray(parsed.transactions)) {
+          showToast('Format file backup tidak valid', '⚠️');
+          return;
+        }
+        openConfirmSheet({
+          title: 'Pulihkan data dari backup?',
+          message: `Semua data sekarang akan diganti dengan isi backup (${parsed.transactions.length} transaksi, ${parsed.contacts.length} kontak${parsed.exportedAt ? `, dibuat ${escapeHtml(parsed.exportedAt)}` : ''}).`,
+          confirmLabel: 'Pulihkan',
+          onConfirm: async () => {
+            applyLoadedUserData(parsed, auth?.currentUser || { uid: currentUid, email: state.userProfile.email });
+            state.activeTab = 'backup';
+            await persistUserState();
+            setThemeMode(state.themeMode, true);
+            showToast('Data berhasil dipulihkan', '♻️');
+          }
+        });
       };
       reader.readAsText(file);
     }
@@ -2019,9 +2495,36 @@
     /* =========================================================================
        DRAWER MENU UTAMA DENGAN BAGIAN BAWAH FREEZE
        ========================================================================= */
+    let pendingConfirmAction = null;
+
+    function openConfirmSheet({ title, message, confirmLabel = 'Ya, Lanjutkan', danger = false, onConfirm }) {
+      pendingConfirmAction = onConfirm;
+      const overlay = document.getElementById('overlayContainer');
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-5';
+      overlay.innerHTML = `
+        <div onclick="closeOverlay()" class="absolute inset-0"></div>
+        <div role="dialog" aria-modal="true" class="relative z-10 w-full max-w-[360px] glass-strong border rounded-3xl p-5 shadow-2xl space-y-3 animate-fade-in">
+          <div class="w-12 h-12 rounded-2xl ${danger ? 'bg-rose-500/15 text-rose-600' : 'bg-blue-600/10 text-blue-700'} flex items-center justify-center text-xl mx-auto">${danger ? '🗑️' : '❔'}</div>
+          <h2 class="text-sm font-extrabold text-center text-slate-900 dark:text-white">${title}</h2>
+          <p class="text-xs text-center text-slate-600 dark:text-slate-300 leading-relaxed">${message}</p>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="closeOverlay()" class="py-2.5 rounded-xl bg-slate-900/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold">Batal</button>
+            <button onclick="runPendingConfirm()" class="py-2.5 rounded-xl ${danger ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/25' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/25'} text-white text-xs font-bold shadow-md">${confirmLabel}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function runPendingConfirm() {
+      const fn = pendingConfirmAction;
+      pendingConfirmAction = null;
+      closeOverlay();
+      if (typeof fn === 'function') await fn();
+    }
+
     function openMenuDrawer() {
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-row justify-start';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-row justify-start';
 
       const mainMenus = [
         { id: 'account', icon: '🪪', label: 'Kelola Akun', action: "switchTab('account')" },
@@ -2029,13 +2532,12 @@
         { id: 'wallets', icon: '💳', label: 'Kelola Dompet', action: "switchTab('wallets')" },
         { id: 'debts', icon: '📒', label: 'Utang Piutang', action: "switchTab('debts')" },
         { id: 'reports', icon: '📊', label: 'Laporan Bulanan', action: "switchTab('reports')" },
-        { id: 'backup', icon: '💾', label: 'Backup Data Mandiri', action: "switchTab('backup')" },
-        { id: 'settings', icon: '⚙️', label: 'Pengaturan', action: "switchTab('settings')" }
+        { id: 'settings', icon: '⚙️', label: 'Pengaturan', action: "switchTab('settings')", sub: 'Tampilan, Backup & Restore, Notifikasi' }
       ];
 
       overlay.innerHTML = `
-        <aside class="w-[285px] max-w-[82%] h-full bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between animate-slide-right">
-          <div class="shrink-0 px-4 pt-5 pb-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <aside class="w-[285px] max-w-[82%] h-full glass-strong text-slate-900 dark:text-slate-100 shadow-2xl border-r flex flex-col justify-between animate-slide-right">
+          <div class="shrink-0 px-4 pt-5 pb-3.5 border-b border-slate-300/40 dark:border-white/10 flex items-center justify-between">
             <div class="flex items-center gap-2.5">
               ${renderKasKuLogoMark('w-9 h-9')}
               <div>
@@ -2043,42 +2545,41 @@
                 <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[140px]">${escapeHtml(state.userProfile.name)}</p>
               </div>
             </div>
-            <button onclick="closeOverlay()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <button onclick="closeOverlay()" class="w-8 h-8 rounded-xl bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
 
           <div class="flex-1 overflow-y-auto phone-scroll px-3 py-3 space-y-1">
             ${mainMenus
               .map((m) => {
-                const isActive = state.activeTab === m.id;
+                const isActive = state.activeTab === m.id || (m.id === 'settings' && state.activeTab === 'backup');
                 return `
                   <button
                     onclick="${m.action}"
                     class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition ${
                       isActive
                         ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/5'
                     }"
                   >
                     <span class="text-base w-5 text-center">${m.icon}</span>
-                    <span>${m.label}</span>
+                    <span class="min-w-0">
+                      <span class="block">${m.label}</span>
+                      ${m.sub ? `<span class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate">${m.sub}</span>` : ''}
+                    </span>
                   </button>
                 `;
               })
               .join('')}
           </div>
 
-          <div class="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70 px-3 pt-3 pb-4 space-y-1">
+          <div class="shrink-0 border-t border-slate-300/40 dark:border-white/10 bg-white/30 dark:bg-white/5 px-3 pt-3 pb-4 space-y-1">
             <button onclick="openInstallPwaModal()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 text-xs font-bold transition">
               <span class="text-base w-5 text-center">📱</span>
               <span>Pasang Aplikasi di HP</span>
             </button>
-            <button onclick="openFeedbackBugModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-semibold transition">
+            <button onclick="openFeedbackBugModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/5 text-xs font-semibold transition">
               <span class="text-base w-5 text-center">💬</span>
               <span>Saran & Lapor Bug</span>
-            </button>
-            <button onclick="toggleThemeMode(); openMenuDrawer();" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-semibold transition">
-              <span class="text-base w-5 text-center">${state.themeMode === 'dark' ? '☀️' : '🌙'}</span>
-              <span>${state.themeMode === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
             </button>
             <button onclick="lockApplicationNow()" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-200/60 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-semibold transition">
               <span class="text-base w-5 text-center">🔒</span>
@@ -2102,23 +2603,23 @@
 
     function openInstallPwaModal() {
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex items-center justify-center p-4';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4';
       overlay.innerHTML = `
         <div onclick="closeOverlay()" class="absolute inset-0"></div>
-        <div class="relative z-10 w-full max-w-[390px] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3.5 animate-fade-in">
+        <div class="relative z-10 w-full max-w-[390px] glass-strong text-slate-900 dark:text-slate-100 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3.5 animate-fade-in">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-sm font-extrabold flex items-center gap-1.5">
               <span>📱</span>
               <span>Pasang Aplikasi di HP (PWA)</span>
             </h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 text-xs font-bold flex items-center justify-center">✕</button>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-slate-500 dark:text-slate-300 text-xs font-bold flex items-center justify-center">✕</button>
           </div>
 
           <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             Pasang <strong class="text-slate-900 dark:text-white">KasKu</strong> langsung ke layar utama ponsel tanpa melalui Play Store / App Store agar akses lebih cepat dan mendukung notifikasi layar kunci.
           </p>
 
-          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-3 space-y-1">
+          <div class="rounded-2xl border border-white/60 dark:border-white/10 bg-white/40 dark:bg-white/5 p-3 space-y-1">
             <p class="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
               <span>🤖</span>
               <span>Android (Chrome)</span>
@@ -2128,7 +2629,7 @@
             </p>
           </div>
 
-          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-3 space-y-1">
+          <div class="rounded-2xl border border-white/60 dark:border-white/10 bg-white/40 dark:bg-white/5 p-3 space-y-1">
             <p class="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
               <span>🍎</span>
               <span>iPhone / iPad (Safari)</span>
@@ -2150,23 +2651,23 @@
 
     function openFeedbackBugModal() {
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex items-center justify-center p-4';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4';
       overlay.innerHTML = `
         <div onclick="closeOverlay()" class="absolute inset-0"></div>
-        <div class="relative z-10 w-full max-w-[390px] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3.5 animate-fade-in">
+        <div class="relative z-10 w-full max-w-[390px] glass-strong text-slate-900 dark:text-slate-100 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3.5 animate-fade-in">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-sm font-extrabold flex items-center gap-1.5">
               <span>💬</span>
               <span>Saran & Lapor Bug</span>
             </h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 text-xs font-bold flex items-center justify-center">✕</button>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-slate-500 dark:text-slate-300 text-xs font-bold flex items-center justify-center">✕</button>
           </div>
 
           <div>
             <label for="feedbackTypeSelect" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">Jenis Laporan</label>
             <select
               id="feedbackTypeSelect"
-              class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-600"
+              class="w-full glass-input border rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-600"
             >
               <option value="💡 Saran Fitur Baru">💡 Saran Fitur Baru</option>
               <option value="🐞 Lapor Bug / Error Tampilan">🐞 Lapor Bug / Error Tampilan</option>
@@ -2179,7 +2680,7 @@
               id="feedbackMessageInput"
               rows="4"
               placeholder="Tulis detail saran, kendala, atau pertanyaan kamu di sini..."
-              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-600 resize-y"
+              class="w-full glass-input border rounded-2xl p-3 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-600 resize-y"
             ></textarea>
           </div>
 
@@ -2255,22 +2756,35 @@
         .map(
           (_, idx) =>
             `<span class="w-3.5 h-3.5 rounded-full border-2 ${
-              idx < state.pinInputBuffer.length ? 'bg-emerald-400 border-emerald-400' : 'border-slate-600'
+              idx < state.pinInputBuffer.length ? 'bg-amber-400 border-amber-400' : 'border-white/40'
             }"></span>`
         )
         .join('');
       const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
       lockEl.innerHTML = `
         <div class="pt-8 text-center space-y-2">
-          <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-300 text-2xl flex items-center justify-center mx-auto">🔒</div>
-          <h2 class="text-base font-extrabold">Aplikasi Terkunci</h2>
-          <p class="text-xs text-slate-400">Masukkan 6 digit PIN KasKu</p>
+          ${renderKasKuLogoMark('w-16 h-16 mx-auto')}
+          <h2 class="text-base font-extrabold pt-1">Aplikasi Terkunci</h2>
+          <p class="text-xs text-blue-100/80">Masukkan 6 digit PIN KasKu</p>
           <div class="flex items-center justify-center gap-3 pt-4">${dots}</div>
         </div>
-        <div class="grid grid-cols-3 gap-2.5 pb-6">
-          ${keys.map((k) => `<button onclick="handleLockPinKey('${k}')" class="h-14 rounded-2xl bg-slate-800 hover:bg-slate-700 text-lg font-extrabold text-white">${k}</button>`).join('')}
+        <div class="space-y-3 pb-4">
+          <div class="grid grid-cols-3 gap-2.5">
+            ${keys.map((k) => `<button onclick="handleLockPinKey('${k}')" class="h-14 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur border border-white/10 text-lg font-extrabold text-white transition">${k}</button>`).join('')}
+          </div>
+          <button onclick="forgotPinSignOut()" class="w-full text-[11px] font-bold text-blue-100/80 hover:text-white py-1">Lupa PIN? Masuk ulang dengan akun</button>
         </div>
       `;
+    }
+
+    // Lupa PIN: keluar akun. Setelah login ulang (bukti pemilik akun), kunci PIN dimatikan.
+    function forgotPinSignOut() {
+      try {
+        sessionStorage.setItem('kasku_pin_reset', '1');
+      } catch (e) {}
+      state.isAppLocked = false;
+      logoutCurrentUser();
+      showToast('Masuk lagi untuk membuka KasKu. PIN akan dinonaktifkan.', '🔑');
     }
 
     function handleLockPinKey(key) {
@@ -2295,7 +2809,7 @@
     /* =========================================================================
        AKSI FORM TRANSAKSI, KONTAK, DOMPET & KALKULATOR
        ========================================================================= */
-    function saveAccountProfile() {
+    async function saveAccountProfile() {
       const nameVal = (document.getElementById('accNameInput')?.value || '').trim();
       const footerVal = (document.getElementById('accWaFooterInput')?.value || '').trim();
       if (!nameVal) {
@@ -2304,9 +2818,76 @@
       }
       state.userProfile.name = nameVal;
       state.userProfile.waFooter = footerVal || 'Dicatat via KasKu • Semua Keuangan, Satu Tempat.';
-      persistUserState();
+      // Simpan juga ke profil Firebase Auth supaya nama tidak kembali ke nama lama
+      if (auth?.currentUser && fbModules?.updateProfile) {
+        try {
+          await fbModules.updateProfile(auth.currentUser, { displayName: nameVal });
+        } catch (e) {}
+      }
+      document.activeElement?.blur?.();
+      await persistUserState();
       render();
       showToast('Profil disimpan', '✓');
+    }
+
+    async function changeAccountPassword() {
+      const user = auth?.currentUser;
+      if (!user || !fbModules) {
+        showToast('Belum terhubung ke server akun', '⚠️');
+        return;
+      }
+      const hasPassword = getAuthProviders().includes('password');
+      const currentPw = document.getElementById('accCurrentPw')?.value || '';
+      const newPw = document.getElementById('accNewPw')?.value || '';
+      const confirmPw = document.getElementById('accConfirmPw')?.value || '';
+
+      if (hasPassword && !currentPw) return showToast('Isi password saat ini', '⚠️');
+      if (newPw.length < 6) return showToast('Password baru minimal 6 karakter', '⚠️');
+      if (newPw !== confirmPw) return showToast('Konfirmasi password tidak sama', '⚠️');
+      if (hasPassword && newPw === currentPw) return showToast('Password baru harus berbeda', '⚠️');
+
+      const { EmailAuthProvider, reauthenticateWithCredential, updatePassword, linkWithCredential, reauthenticateWithPopup, GoogleAuthProvider } = fbModules;
+      const btn = document.getElementById('accPwBtn');
+      if (btn) btn.disabled = true;
+      try {
+        if (hasPassword) {
+          await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPw));
+          await updatePassword(user, newPw);
+        } else {
+          const cred = EmailAuthProvider.credential(user.email, newPw);
+          try {
+            await linkWithCredential(user, cred);
+          } catch (e) {
+            if (e?.code !== 'auth/requires-recent-login') throw e;
+            await reauthenticateWithPopup(user, new GoogleAuthProvider());
+            await linkWithCredential(user, cred);
+          }
+        }
+        ['accCurrentPw', 'accNewPw', 'accConfirmPw'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = '';
+        });
+        render();
+        showToast(hasPassword ? 'Password berhasil diubah' : 'Password dibuat, sekarang bisa masuk pakai email', '🔑');
+      } catch (err) {
+        const msg = err?.code === 'auth/invalid-credential' ? 'Password saat ini salah' : getAuthErrorMessage(err, 'Gagal mengubah password');
+        showToast(msg, '⚠️');
+      } finally {
+        const b = document.getElementById('accPwBtn');
+        if (b) b.disabled = false;
+      }
+    }
+
+    function togglePinEnabled(checked) {
+      if (checked && state.userProfile.appPin === '123456') {
+        showToast('Simpan PIN baru dulu (bukan 123456) sebelum mengaktifkan', '⚠️');
+        render();
+        return;
+      }
+      state.userProfile.pinEnabled = checked;
+      persistUserState();
+      render();
+      showToast(checked ? 'Kunci PIN aktif' : 'Kunci PIN nonaktif', '🔢');
     }
 
     function saveAccountPin() {
@@ -2315,18 +2896,65 @@
         showToast('PIN harus 6 digit angka', '⚠️');
         return;
       }
+      if (pinVal === '123456') {
+        showToast('Gunakan PIN selain 123456', '⚠️');
+        return;
+      }
       state.userProfile.appPin = pinVal;
       state.userProfile.pinEnabled = true;
       persistUserState();
       render();
-      showToast('PIN diperbarui', '🔢');
+      showToast('PIN disimpan & kunci aktif', '🔢');
     }
 
-    function togglePushNotification() {
-      state.userProfile.pushNotificationActive = !state.userProfile.pushNotificationActive;
+    async function togglePushNotification() {
+      const p = state.userProfile;
+      if (p.pushNotificationActive) {
+        p.pushNotificationActive = false;
+        persistUserState();
+        render();
+        showToast('Notifikasi dimatikan', '🔕');
+        return;
+      }
+      if (!('Notification' in window)) {
+        showToast('Browser ini tidak mendukung notifikasi', '⚠️');
+        return;
+      }
+      let perm = Notification.permission;
+      if (perm === 'default') perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        showToast('Izin notifikasi ditolak browser', '⚠️');
+        render();
+        return;
+      }
+      p.pushNotificationActive = true;
       persistUserState();
       render();
-      showToast(state.userProfile.pushNotificationActive ? 'Notifikasi HP aktif' : 'Notifikasi HP mati', '🔔');
+      showLocalNotification('KasKu', 'Notifikasi aktif. Kami akan mengingatkan kamu mencatat keuangan.');
+      showToast('Notifikasi aktif', '🔔');
+    }
+
+    function showLocalNotification(title, body) {
+      try {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        new Notification(title, { body, icon: getKasKuLogoSrc() });
+      } catch (e) {}
+    }
+
+    function maybeShowDailyReminder() {
+      const p = state.userProfile;
+      if (!p.pushNotificationActive || !p.dailyLogReminder) return;
+      const todayKey = `kasku_reminder_${currentUid}_${new Date().toISOString().slice(0, 10)}`;
+      try {
+        if (localStorage.getItem(todayKey)) return;
+      } catch (e) {}
+      const latest = state.transactions[0]?.timestamp;
+      const latestMs = latest ? new Date(latest.replace(' ', 'T')).getTime() : 0;
+      if (Date.now() - latestMs < 24 * 60 * 60 * 1000) return;
+      showLocalNotification('Jangan lupa catat keuanganmu 📝', 'Belum ada transaksi tercatat dalam 24 jam terakhir.');
+      try {
+        localStorage.setItem(todayKey, '1');
+      } catch (e) {}
     }
 
     function openCategoryModal(mode, catId = null) {
@@ -2335,21 +2963,27 @@
       const selectedIcon = existing ? existing.icon : '🍜';
 
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
+        <div class="glass-strong rounded-t-3xl p-4 space-y-3 animate-slide-up border-t">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-extrabold">${mode === 'edit' ? '✎ Ubah Kategori' : '+ Tambah Kategori'}</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
           <div class="grid grid-cols-8 gap-1.5">
-            ${EMOJI_CHOICES.map((em) => `<button type="button" onclick="document.getElementById('catIconValue').value='${em}'" class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-sm ${em === selectedIcon ? 'ring-2 ring-indigo-500' : ''}">${em}</button>`).join('')}
+            ${EMOJI_CHOICES.map((em) => `<button type="button" onclick="selectCategoryEmoji('${em}', this)" class="cat-emoji-btn h-9 rounded-lg bg-slate-900/5 dark:bg-white/10 flex items-center justify-center text-sm ${em === selectedIcon ? 'ring-2 ring-indigo-500' : ''}">${em}</button>`).join('')}
           </div>
           <input type="hidden" id="catIconValue" value="${selectedIcon}" />
-          <input id="catNameValue" type="text" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="Nama kategori" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-semibold" />
+          <input id="catNameValue" type="text" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="Nama kategori" class="w-full glass-input border rounded-xl px-3 py-2.5 text-xs font-semibold" />
           <button onclick="saveCategoryForm('${mode}', '${catId || ''}')" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan Kategori</button>
         </div>
       `;
+    }
+
+    function selectCategoryEmoji(em, btn) {
+      document.getElementById('catIconValue').value = em;
+      document.querySelectorAll('.cat-emoji-btn').forEach((b) => b.classList.remove('ring-2', 'ring-indigo-500'));
+      btn?.classList.add('ring-2', 'ring-indigo-500');
     }
 
     function saveCategoryForm(mode, catId) {
@@ -2393,22 +3027,22 @@
 
     function openAddWalletModal() {
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
+        <div class="glass-strong rounded-t-3xl p-4 space-y-3 animate-slide-up border-t">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-extrabold">+ Tambah Dompet Baru</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <select id="newWalletGroup" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">
+            <select id="newWalletGroup" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">
               <option value="Bank">🏦 Bank</option>
               <option value="E-Wallet">📱 E-Wallet</option>
               <option value="Cash">💵 Tunai</option>
             </select>
-            <input id="newWalletName" type="text" placeholder="Nama dompet" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold" />
+            <input id="newWalletName" type="text" placeholder="Nama dompet" class="glass-input border rounded-xl px-3 py-2 text-xs font-semibold" />
           </div>
-          <input id="newWalletBalance" type="text" inputmode="numeric" value="0" oninput="this.value = formatInputThousands(this.value)" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-extrabold" />
+          <input id="newWalletBalance" type="text" inputmode="numeric" value="0" oninput="this.value = formatInputThousands(this.value)" class="w-full glass-input border rounded-xl px-3 py-2 text-sm font-extrabold" />
           <button onclick="saveNewWallet()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan Dompet</button>
         </div>
       `;
@@ -2420,6 +3054,10 @@
       const balance = parseFormattedNumber(document.getElementById('newWalletBalance').value);
       if (!name) {
         showToast('Nama dompet wajib diisi', '⚠️');
+        return;
+      }
+      if (state.wallets.some((w) => w.name.toLowerCase() === name.toLowerCase())) {
+        showToast('Nama dompet sudah dipakai', '⚠️');
         return;
       }
       const badge = group === 'Bank' ? '🏦' : group === 'E-Wallet' ? '📱' : '💵';
@@ -2434,16 +3072,16 @@
       const contact = state.contacts.find((c) => c.id === contactId);
       if (!contact) return;
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
+        <div class="glass-strong rounded-t-3xl p-4 space-y-3 animate-slide-up border-t">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-extrabold">✎ Edit Kontak</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
-          <input id="editContactName" type="text" value="${escapeHtml(contact.name)}" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold" />
-          <input id="editContactPhone" type="tel" value="${escapeHtml(contact.phone || '')}" placeholder="+62..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs" />
-          <input id="editContactNote" type="text" value="${escapeHtml(contact.note || '')}" placeholder="Catatan" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs" />
+          <input id="editContactName" type="text" value="${escapeHtml(contact.name)}" class="w-full glass-input border rounded-xl px-3 py-2 text-xs font-semibold" />
+          <input id="editContactPhone" type="tel" value="${escapeHtml(contact.phone || '')}" placeholder="+62..." class="w-full glass-input border rounded-xl px-3 py-2 text-xs" />
+          <input id="editContactNote" type="text" value="${escapeHtml(contact.note || '')}" placeholder="Catatan" class="w-full glass-input border rounded-xl px-3 py-2 text-xs" />
           <div class="flex gap-2">
             <button onclick="deleteContact('${contact.id}')" class="px-3 py-2.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">Hapus</button>
             <button onclick="saveEditedContact('${contact.id}')" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan</button>
@@ -2456,10 +3094,16 @@
       const contact = state.contacts.find((c) => c.id === contactId);
       if (!contact) return;
       const name = (document.getElementById('editContactName').value || '').trim();
-      if (!name) return;
+      if (!name) {
+        showToast('Nama kontak wajib diisi', '⚠️');
+        return;
+      }
       contact.name = name;
       contact.phone = (document.getElementById('editContactPhone').value || '').trim();
       contact.note = (document.getElementById('editContactNote').value || '').trim() || 'Kontak';
+      state.transactions.forEach((tx) => {
+        if (tx.contactId === contact.id && tx.type === 'debt') tx.title = buildDebtTitle(tx.subType, name);
+      });
       persistUserState();
       closeOverlay();
       render();
@@ -2467,12 +3111,23 @@
     }
 
     function deleteContact(contactId) {
-      state.contacts = state.contacts.filter((c) => c.id !== contactId);
-      if (state.selectedContactId === contactId) state.selectedContactId = null;
-      persistUserState();
-      closeOverlay();
-      render();
-      showToast('Kontak dihapus', '🗑️');
+      const contact = state.contacts.find((c) => c.id === contactId);
+      if (!contact) return;
+      openConfirmSheet({
+        title: `Hapus kontak ${escapeHtml(contact.name)}?`,
+        message: `${contact.entries.length} catatan buku besar & transaksinya ikut dihapus, dan saldo dompet terkait dikembalikan.`,
+        confirmLabel: 'Hapus Kontak',
+        danger: true,
+        onConfirm: () => {
+          [...contact.entries].forEach((e) => deleteLedgerEntryCore(contactId, e.id));
+          state.transactions.filter((tx) => tx.contactId === contactId).forEach((tx) => deleteTransactionCore(tx.id));
+          state.contacts = state.contacts.filter((c) => c.id !== contactId);
+          if (state.selectedContactId === contactId) state.selectedContactId = null;
+          persistUserState();
+          render();
+          showToast('Kontak dihapus', '🗑️');
+        }
+      });
     }
 
     let inputSheetState = {
@@ -2481,20 +3136,25 @@
       calcPrevValue: null,
       calcOperator: null,
       calcWaitingNext: false,
-      preselectedContactId: ''
+      preselectedContactId: '',
+      editTxId: ''
     };
 
-    function openInputSheet(defaultType = 'expense', contactId = null) {
-      inputSheetState.type = defaultType;
-      inputSheetState.calcDisplay = '0';
+    function openInputSheet(defaultType = 'expense', contactId = null, editTxId = '') {
+      const editing = editTxId ? state.transactions.find((t) => t.id === editTxId) : null;
+      if (editing) normalizeTx(editing);
+      inputSheetState.editTxId = editing ? editing.id : '';
+      inputSheetState.type = editing ? editing.type : defaultType;
+      inputSheetState.calcDisplay = editing ? String(Math.round(editing.amount)) : '0';
       inputSheetState.calcPrevValue = null;
       inputSheetState.calcOperator = null;
       inputSheetState.calcWaitingNext = false;
-      if (contactId) inputSheetState.preselectedContactId = contactId;
+      if (editing?.contactId) inputSheetState.preselectedContactId = editing.contactId;
+      else if (contactId) inputSheetState.preselectedContactId = contactId;
       else if (state.contacts.length) inputSheetState.preselectedContactId = state.contacts[0].id;
 
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       renderInputSheetContent();
     }
 
@@ -2593,64 +3253,66 @@
     function renderInputSheetContent() {
       const overlay = document.getElementById('overlayContainer');
       const t = inputSheetState.type;
+      const editing = inputSheetState.editTxId ? state.transactions.find((x) => x.id === inputSheetState.editTxId) : null;
       const typeTabs = [
         { id: 'expense', label: 'Pengeluaran' },
         { id: 'income', label: 'Pemasukan' },
         { id: 'transfer', label: 'Transfer' },
         { id: 'debt', label: 'Utang/Piutang' }
       ];
+      const selectCls = 'glass-input border w-full rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-900 dark:text-white';
 
       let dynamicFieldsHtml = '';
       if (t === 'expense' || t === 'income') {
         const cats = t === 'expense' ? state.expenseCategories : state.incomeCategories;
+        const catSel = editing ? editing.category || editing.title : cats[0]?.name;
+        const catOptions = cats.map((c) => `<option value="${escapeHtml(c.name)}" ${c.name === catSel ? 'selected' : ''}>${c.icon} ${escapeHtml(c.name)}</option>`).join('');
+        const missingCat = catSel && !cats.some((c) => c.name === catSel) ? `<option value="${escapeHtml(catSel)}" selected>📦 ${escapeHtml(catSel)}</option>` : '';
         dynamicFieldsHtml = `
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 mb-1">Kategori</label>
-              <select id="inpCategory" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">
-                ${cats.map((c) => `<option value="${escapeHtml(c.name)}">${c.icon} ${escapeHtml(c.name)}</option>`).join('')}
-              </select>
+              <label for="inpCategory" class="block text-[10px] font-bold text-slate-500 mb-1">Kategori</label>
+              <select id="inpCategory" class="${selectCls}">${missingCat}${catOptions}</select>
             </div>
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 mb-1">${t === 'expense' ? 'Sumber Dompet' : 'Dompet Tujuan'}</label>
-              <select id="inpWallet" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">
-                ${buildWalletOptions(false, 'tunai')}
-              </select>
+              <label for="inpWallet" class="block text-[10px] font-bold text-slate-500 mb-1">${t === 'expense' ? 'Sumber Dompet' : 'Dompet Tujuan'}</label>
+              <select id="inpWallet" class="${selectCls}">${buildWalletOptions(false, editing?.walletId || 'tunai')}</select>
             </div>
           </div>
           <div>
-            <label class="block text-[10px] font-bold text-slate-500 mb-1">Metode</label>
-            <select id="inpMethod" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">
-              ${buildPaymentMethodOptions('Tunai / Manual')}
-            </select>
+            <label for="inpMethod" class="block text-[10px] font-bold text-slate-500 mb-1">Metode</label>
+            <select id="inpMethod" class="${selectCls}">${buildPaymentMethodOptions(editing?.method || 'Tunai / Manual')}</select>
           </div>
         `;
       } else if (t === 'transfer') {
         dynamicFieldsHtml = `
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 mb-1">Dari Dompet</label>
-              <select id="inpFromWallet" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(false, 'bca')}</select>
+              <label for="inpFromWallet" class="block text-[10px] font-bold text-slate-500 mb-1">Dari Dompet</label>
+              <select id="inpFromWallet" class="${selectCls}">${buildWalletOptions(false, editing?.fromWalletId || 'bca')}</select>
             </div>
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 mb-1">Ke Dompet</label>
-              <select id="inpToWallet" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(false, 'gopay')}</select>
+              <label for="inpToWallet" class="block text-[10px] font-bold text-slate-500 mb-1">Ke Dompet</label>
+              <select id="inpToWallet" class="${selectCls}">${buildWalletOptions(false, editing?.toWalletId || 'gopay')}</select>
             </div>
           </div>
         `;
       } else if (t === 'debt') {
+        const isSettlement = editing && (editing.subType === 'terima_bayar' || editing.subType === 'bayar_utang');
+        const kinds = isSettlement
+          ? [['terima_bayar', '📥 Terima Pembayaran'], ['bayar_utang', '📤 Bayar Utang']]
+          : [['piutang', '↗ Piutang (kamu meminjamkan)'], ['utang', '↙ Utang (kamu meminjam)']];
         dynamicFieldsHtml = `
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 mb-1">Jenis</label>
-              <select id="inpDebtKind" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">
-                <option value="piutang">↗ Piutang</option>
-                <option value="utang">↙ Utang</option>
+              <label for="inpDebtKind" class="block text-[10px] font-bold text-slate-500 mb-1">Jenis</label>
+              <select id="inpDebtKind" class="${selectCls}">
+                ${kinds.map(([v, l]) => `<option value="${v}" ${editing?.subType === v ? 'selected' : ''}>${l}</option>`).join('')}
               </select>
             </div>
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 mb-1">Kontak</label>
-              <select id="inpDebtContact" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">
+              <label for="inpDebtContact" class="block text-[10px] font-bold text-slate-500 mb-1">Kontak</label>
+              <select id="inpDebtContact" class="${selectCls}" ${editing ? 'disabled' : ''}>
                 ${
                   state.contacts.length
                     ? state.contacts.map((c) => `<option value="${c.id}" ${c.id === inputSheetState.preselectedContactId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')
@@ -2661,62 +3323,77 @@
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 mb-1">Sinkron Dompet</label>
-              <select id="inpDebtWallet" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(true, 'tunai')}</select>
+              <label for="inpDebtWallet" class="block text-[10px] font-bold text-slate-500 mb-1">Sinkron Dompet</label>
+              <select id="inpDebtWallet" class="${selectCls}">${buildWalletOptions(true, editing?.walletId || 'tunai')}</select>
             </div>
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 mb-1">Metode</label>
-              <select id="inpDebtMethod" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">${buildPaymentMethodOptions('Tunai / Manual')}</select>
+              <label for="inpDebtMethod" class="block text-[10px] font-bold text-slate-500 mb-1">Metode</label>
+              <select id="inpDebtMethod" class="${selectCls}">${buildPaymentMethodOptions(editing?.method || 'Tunai / Manual')}</select>
             </div>
           </div>
+          ${!state.contacts.length ? `<button type="button" onclick="openAddContactModal()" class="w-full py-2 rounded-xl bg-blue-600/10 text-blue-700 dark:text-blue-300 text-xs font-bold">+ Tambah Kontak Dulu</button>` : ''}
         `;
       }
 
       const calcButtons = [
-        { label: 'C', key: 'C', style: 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 font-extrabold' },
-        { label: '÷', key: '÷', style: 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 font-extrabold' },
-        { label: '×', key: '×', style: 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 font-extrabold' },
-        { label: '⌫', key: 'BACK', style: 'bg-slate-100 dark:bg-slate-800 font-bold' },
-        { label: '7', key: '7', style: 'bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '8', key: '8', style: 'bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '9', key: '9', style: 'bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '−', key: '-', style: 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 font-extrabold' },
-        { label: '4', key: '4', style: 'bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '5', key: '5', style: 'bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '6', key: '6', style: 'bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '+', key: '+', style: 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 font-extrabold' },
-        { label: '1', key: '1', style: 'bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '2', key: '2', style: 'bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '3', key: '3', style: 'bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '=', key: '=', style: 'bg-indigo-600 text-white font-extrabold' },
-        { label: '0', key: '0', style: 'col-span-2 bg-white dark:bg-slate-800/80 font-bold' },
-        { label: '000', key: '000', style: 'col-span-2 bg-slate-100 dark:bg-slate-800 font-bold' }
+        { label: 'C', key: 'C', style: 'bg-rose-500/10 text-rose-600 font-extrabold' },
+        { label: '÷', key: '÷', style: 'bg-blue-600/10 text-blue-700 dark:text-blue-300 font-extrabold' },
+        { label: '×', key: '×', style: 'bg-blue-600/10 text-blue-700 dark:text-blue-300 font-extrabold' },
+        { label: '⌫', key: 'BACK', style: 'bg-slate-900/5 dark:bg-white/10 font-bold' },
+        { label: '7', key: '7', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '8', key: '8', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '9', key: '9', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '−', key: '-', style: 'bg-blue-600/10 text-blue-700 dark:text-blue-300 font-extrabold' },
+        { label: '4', key: '4', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '5', key: '5', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '6', key: '6', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '+', key: '+', style: 'bg-blue-600/10 text-blue-700 dark:text-blue-300 font-extrabold' },
+        { label: '1', key: '1', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '2', key: '2', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '3', key: '3', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '=', key: '=', style: 'bg-blue-600 text-white font-extrabold' },
+        { label: '0', key: '0', style: 'col-span-2 bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '000', key: '000', style: 'col-span-2 bg-slate-900/5 dark:bg-white/10 font-bold' }
       ];
+      const typeLabel = typeTabs.find((x) => x.id === t)?.label || '';
+      const dtValue = editing ? String(editing.timestamp || '').replace(' ', 'T').slice(0, 16) : getCurrentDateTimeLocalInput();
 
       overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 pb-5 shadow-2xl max-h-[92%] overflow-y-auto phone-scroll animate-slide-up space-y-2.5 border-t border-slate-200 dark:border-slate-800">
+        <div class="glass-strong border-t rounded-t-3xl p-4 pb-5 shadow-2xl max-h-[92%] overflow-y-auto phone-scroll animate-slide-up space-y-2.5">
+          <div class="mx-auto w-10 h-1 rounded-full bg-slate-400/40"></div>
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold">Catat Transaksi</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">${editing ? `✎ Edit ${typeLabel}` : 'Catat Transaksi'}</h2>
+            <button onclick="closeOverlay()" aria-label="Tutup" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
-          <div class="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
-            ${typeTabs.map((tab) => `<button onclick="switchInputType('${tab.id}')" class="py-1.5 rounded-xl text-[10px] font-bold ${t === tab.id ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-300'}">${tab.label}</button>`).join('')}
-          </div>
-          <div class="bg-slate-50 dark:bg-slate-950 rounded-2xl p-2.5 border border-slate-200 dark:border-slate-800">
+          ${
+            editing
+              ? ''
+              : `<div class="grid grid-cols-4 gap-1 bg-slate-900/5 dark:bg-white/5 p-1 rounded-2xl">
+                  ${typeTabs.map((tab) => `<button onclick="switchInputType('${tab.id}')" class="py-1.5 rounded-xl text-[10px] font-bold transition ${t === tab.id ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-600 dark:text-slate-300'}">${tab.label}</button>`).join('')}
+                </div>`
+          }
+          <div class="bg-white/40 dark:bg-slate-950/40 rounded-2xl p-2.5 border border-white/60 dark:border-white/10">
             <div class="flex items-center justify-between px-1 pb-1.5">
               <span id="calcExpressionLabel" class="text-[10px] font-bold text-slate-400">Kalkulator Nominal</span>
-              <span id="calcMainValueLabel" class="text-lg font-extrabold">${formatRupiah(parseFloat(inputSheetState.calcDisplay) || 0)}</span>
+              <span id="calcMainValueLabel" class="text-lg font-extrabold text-slate-900 dark:text-white">${formatRupiah(parseFloat(inputSheetState.calcDisplay) || 0)}</span>
             </div>
             <div class="grid grid-cols-4 gap-1">
-              ${calcButtons.map((btn) => `<button type="button" onclick="handleCalcKey('${btn.key}')" class="${btn.style} h-8 rounded-xl border border-slate-200/80 dark:border-slate-700/80 text-xs">${btn.label}</button>`).join('')}
+              ${calcButtons.map((btn) => `<button type="button" onclick="handleCalcKey('${btn.key}')" class="${btn.style} h-9 rounded-xl border border-white/50 dark:border-white/5 text-xs active:scale-95 transition">${btn.label}</button>`).join('')}
             </div>
           </div>
           ${dynamicFieldsHtml}
           <div class="grid grid-cols-2 gap-2">
-            <input id="inpNote" type="text" placeholder="Catatan singkat" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs" />
-            <input id="inpDateTime" type="datetime-local" value="${getCurrentDateTimeLocalInput()}" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-[10px]" />
+            <input id="inpNote" type="text" placeholder="Catatan singkat" value="${editing ? escapeHtml(editing.note) : ''}" class="glass-input border rounded-xl px-2.5 py-2 text-xs text-slate-900 dark:text-white" />
+            <input id="inpDateTime" type="datetime-local" value="${dtValue}" class="glass-input border rounded-xl px-2 py-2 text-[10px] text-slate-900 dark:text-white" />
           </div>
-          <button onclick="saveUnifiedTransaction()" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">Simpan</button>
+          ${
+            editing
+              ? `<div class="grid grid-cols-3 gap-2">
+                  <button onclick="confirmDeleteTransaction('${editing.id}')" class="py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold text-xs">🗑️ Hapus</button>
+                  <button onclick="saveUnifiedTransaction()" class="col-span-2 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/25">Simpan Perubahan</button>
+                </div>`
+              : `<button onclick="saveUnifiedTransaction()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-800 text-white font-bold text-xs shadow-lg shadow-blue-700/30">Simpan</button>`
+          }
         </div>
       `;
     }
@@ -2729,106 +3406,79 @@
       }
 
       const t = inputSheetState.type;
+      const editing = inputSheetState.editTxId ? state.transactions.find((x) => x.id === inputSheetState.editTxId) : null;
       const note = (document.getElementById('inpNote')?.value || '').trim();
       const rawDt = document.getElementById('inpDateTime')?.value || '';
-      const timestamp = rawDt ? rawDt.replace('T', ' ') : getCurrentTimestampStr();
+      const timestamp = rawDt ? rawDt.replace('T', ' ').slice(0, 16) : getCurrentTimestampStr();
+      const empty = { walletId: '', fromWalletId: '', toWalletId: '', category: '', method: '', contactId: '', ledgerId: '' };
+      let data;
+      let contact = null;
 
       if (t === 'expense' || t === 'income') {
         const category = document.getElementById('inpCategory').value;
         const walletId = document.getElementById('inpWallet').value;
         const method = document.getElementById('inpMethod').value;
-        const wallet = state.wallets.find((w) => w.id === walletId);
-        if (wallet) wallet.balance += t === 'income' ? amount : -amount;
-
-        state.transactions.unshift({
-          id: 'tx-' + Date.now(),
-          type: t,
-          subType: t,
-          title: category,
-          note: note || category,
-          amount,
-          walletLabel: `${method} • ${getWalletName(walletId)}`,
-          timestamp
-        });
-        state.selectedMonth = timestamp.slice(0, 7);
-        persistUserState();
-        closeOverlay();
-        render();
-        showToast('Transaksi tersimpan', '✓');
+        data = { ...empty, type: t, subType: t, title: category, category, note: note || category, amount, walletId, method, timestamp };
       } else if (t === 'transfer') {
-        const fromId = document.getElementById('inpFromWallet').value;
-        const toId = document.getElementById('inpToWallet').value;
-        if (fromId === toId) {
+        const fromWalletId = document.getElementById('inpFromWallet').value;
+        const toWalletId = document.getElementById('inpToWallet').value;
+        if (fromWalletId === toWalletId) {
           showToast('Pilih dompet asal dan tujuan yang berbeda', '⚠️');
           return;
         }
-        const wFrom = state.wallets.find((w) => w.id === fromId);
-        const wTo = state.wallets.find((w) => w.id === toId);
-        if (wFrom) wFrom.balance -= amount;
-        if (wTo) wTo.balance += amount;
-
-        state.transactions.unshift({
-          id: 'tx-' + Date.now(),
-          type: 'transfer',
-          subType: 'transfer',
-          title: 'Transfer Antar-Dompet',
-          note: note || 'Mutasi saldo',
-          amount,
-          walletLabel: `${getWalletName(fromId)} → ${getWalletName(toId)}`,
-          timestamp
-        });
-        state.selectedMonth = timestamp.slice(0, 7);
-        persistUserState();
-        closeOverlay();
-        render();
-        showToast('Transfer berhasil', '⇄');
+        data = { ...empty, type: 'transfer', subType: 'transfer', title: 'Transfer Antar-Dompet', note: note || 'Mutasi saldo', amount, fromWalletId, toWalletId, timestamp };
       } else if (t === 'debt') {
-        const contactId = document.getElementById('inpDebtContact').value;
-        const contact = state.contacts.find((c) => c.id === contactId);
+        const contactId = editing ? editing.contactId : document.getElementById('inpDebtContact').value;
+        contact = state.contacts.find((c) => c.id === contactId);
         if (!contact) {
-          showToast('Tambahkan kontak terlebih dahulu', '⚠️');
+          showToast(editing ? 'Kontak transaksi ini sudah dihapus' : 'Tambahkan kontak terlebih dahulu', '⚠️');
           return;
         }
         const kind = document.getElementById('inpDebtKind').value;
         const walletId = document.getElementById('inpDebtWallet').value;
         const method = document.getElementById('inpDebtMethod').value;
-
-        if (walletId !== 'none') {
-          const w = state.wallets.find((item) => item.id === walletId);
-          if (w) w.balance += kind === 'piutang' ? -amount : amount;
-        }
-
-        const ledgerId = `${contactId}-${Date.now()}`;
-        contact.entries.push({
-          id: ledgerId,
-          kind,
-          amount,
-          note: note || (kind === 'piutang' ? 'Piutang' : 'Utang'),
-          method,
-          walletId,
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          dueDate: ''
-        });
-
-        state.transactions.unshift({
-          id: 'tx-' + Date.now(),
+        data = {
+          ...empty,
           type: 'debt',
           subType: kind,
-          title: `${kind === 'piutang' ? 'Piutang' : 'Utang'}: ${contact.name}`,
-          note: note || 'Catatan buku besar',
+          title: buildDebtTitle(kind, contact.name),
+          note: note || DEBT_KIND_TITLES[kind],
           amount,
-          walletLabel: walletId === 'none' ? method : `${method} • ${getWalletName(walletId)}`,
+          walletId,
+          method,
           timestamp,
           contactId: contact.id,
-          ledgerId
-        });
-        state.selectedMonth = timestamp.slice(0, 7);
-        persistUserState();
-        closeOverlay();
-        openContactProfile(contact.id);
-        showToast('Dicatat ke buku besar', '📒');
+          ledgerId: editing?.ledgerId || `${contact.id}-${Date.now()}`
+        };
       }
+      if (!data) return;
+      data.walletLabel = getTxWalletLabel(data);
+
+      // Edit = batalkan efek saldo lama, lalu terapkan efek baru
+      if (editing) {
+        normalizeTx(editing);
+        applyTxWalletEffects(editing, -1);
+        Object.assign(editing, data);
+      }
+      const tx = editing || { id: 'tx-' + Date.now(), ...data };
+      if (!editing) state.transactions.unshift(tx);
+      applyTxWalletEffects(tx, 1);
+
+      if (t === 'debt') {
+        const entryData = { kind: tx.subType, amount, note: tx.note, method: tx.method, walletId: tx.walletId, updatedAt: timestamp };
+        const entry = contact.entries.find((e) => e.id === tx.ledgerId);
+        if (entry) Object.assign(entry, entryData);
+        else contact.entries.push({ id: tx.ledgerId, createdAt: timestamp, dueDate: '', ...entryData });
+      }
+
+      sortTransactionsInPlace(state.transactions);
+      state.selectedMonth = timestamp.slice(0, 7);
+      inputSheetState.editTxId = '';
+      persistUserState();
+      closeOverlay();
+      if (t === 'debt' && !editing) openContactProfile(contact.id);
+      else render();
+      showToast(editing ? 'Transaksi diperbarui' : t === 'debt' ? 'Dicatat ke buku besar' : 'Transaksi tersimpan', '✓');
     }
 
     function openSettleModal(contactId) {
@@ -2839,18 +3489,18 @@
       const defaultKind = net >= 0 ? 'terima_bayar' : 'bayar_utang';
 
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
+        <div class="glass-strong rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-extrabold">Cicilan / Pelunasan — ${escapeHtml(contact.name)}</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
-          <select id="settleKind" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">
+          <select id="settleKind" class="w-full glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">
             <option value="terima_bayar" ${defaultKind === 'terima_bayar' ? 'selected' : ''}>📥 Terima Pembayaran</option>
             <option value="bayar_utang" ${defaultKind === 'bayar_utang' ? 'selected' : ''}>📤 Bayar Utang</option>
           </select>
-          <div class="bg-slate-50 dark:bg-slate-950 rounded-2xl p-3 border border-slate-200 dark:border-slate-800">
+          <div class="bg-white/40 dark:bg-slate-950/40 border-white/60 dark:border-white/10 rounded-2xl p-3 border border-slate-200 dark:border-slate-800">
             <div class="flex items-center justify-between mb-1">
               <span class="text-[10px] font-bold text-slate-400">Nominal</span>
               <label class="inline-flex items-center gap-1 cursor-pointer">
@@ -2861,10 +3511,10 @@
             <input id="settleAmountInput" type="text" inputmode="numeric" value="${absNet > 0 ? formatInputThousands(absNet) : ''}" oninput="this.value = formatInputThousands(this.value)" class="w-full bg-transparent text-lg font-extrabold focus:outline-none" />
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <select id="settleMethod" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">${buildPaymentMethodOptions('Tunai / Manual')}</select>
-            <select id="settleWallet" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(true, 'tunai')}</select>
+            <select id="settleMethod" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildPaymentMethodOptions('Tunai / Manual')}</select>
+            <select id="settleWallet" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(true, 'tunai')}</select>
           </div>
-          <input id="settleNote" type="text" placeholder="Catatan pembayaran" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs" />
+          <input id="settleNote" type="text" placeholder="Catatan pembayaran" class="w-full glass-input border rounded-xl px-3 py-2 text-xs" />
           <button onclick="submitSettlePayment('${contact.id}')" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs">Simpan Pembayaran</button>
         </div>
       `;
@@ -2882,26 +3532,30 @@
         showToast('Nominal harus lebih dari Rp 0', '⚠️');
         return;
       }
-      if (walletId !== 'none') {
-        const w = state.wallets.find((item) => item.id === walletId);
-        if (w) w.balance += kind === 'terima_bayar' ? amount : -amount;
-      }
       const ts = getCurrentTimestampStr();
       const note = rawNote || 'Pembayaran tercatat';
       const ledgerId = `${contact.id}-${Date.now()}`;
       contact.entries.push({ id: ledgerId, kind, amount, note, method, walletId, createdAt: ts, updatedAt: ts, dueDate: '' });
-      state.transactions.unshift({
+      const tx = {
         id: 'tx-' + Date.now(),
         type: 'debt',
         subType: kind,
-        title: `${kind === 'terima_bayar' ? 'Terima Cicilan' : 'Bayar Utang'}: ${contact.name}`,
+        title: buildDebtTitle(kind, contact.name),
         note,
         amount,
-        walletLabel: walletId === 'none' ? method : `${method} • ${getWalletName(walletId)}`,
+        walletId,
+        method,
+        fromWalletId: '',
+        toWalletId: '',
+        category: '',
         timestamp: ts,
         contactId: contact.id,
         ledgerId
-      });
+      };
+      tx.walletLabel = getTxWalletLabel(tx);
+      state.transactions.unshift(tx);
+      applyTxWalletEffects(tx, 1);
+      sortTransactionsInPlace(state.transactions);
       persistUserState();
       closeOverlay();
       render();
@@ -2926,60 +3580,89 @@
     function executeBulkDelete(contactId) {
       const contact = state.contacts.find((c) => c.id === contactId);
       if (!contact || !state.selectedLedgerIds.length) return;
-      contact.entries = contact.entries.filter((e) => !state.selectedLedgerIds.includes(e.id));
-      state.transactions = state.transactions.filter((tx) => !state.selectedLedgerIds.includes(tx.ledgerId));
-      state.selectedLedgerIds = [];
-      state.bulkDeleteMode = false;
-      persistUserState();
-      render();
-      showToast('Catatan terpilih dihapus', '🗑️');
+      const ids = [...state.selectedLedgerIds];
+      openConfirmSheet({
+        title: `Hapus ${ids.length} catatan?`,
+        message: 'Catatan & transaksi terkait akan dihapus, dan saldo dompet dikembalikan.',
+        confirmLabel: 'Hapus',
+        danger: true,
+        onConfirm: () => {
+          ids.forEach((id) => deleteLedgerEntryCore(contactId, id));
+          state.selectedLedgerIds = [];
+          state.bulkDeleteMode = false;
+          persistUserState();
+          render();
+          showToast('Catatan terpilih dihapus', '🗑️');
+        }
+      });
     }
 
     function openWhatsAppModal(contactId) {
       const contact = state.contacts.find((c) => c.id === contactId);
       if (!contact) return;
+      const waMessage = buildContactSummaryText(contact);
+      state.pendingCopyText = waMessage;
+
+      const overlay = document.getElementById('overlayContainer');
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
+      overlay.innerHTML = `
+        <div class="glass-strong rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold">💬 Pesan WhatsApp</h2>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
+          </div>
+          <pre class="bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl p-3 text-[11px] whitespace-pre-wrap font-sans">${escapeHtml(waMessage)}</pre>
+          <div class="grid ${contact.phone ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
+            <button onclick="copyPendingText('Pesan WA disalin'); closeOverlay();" class="py-3 rounded-2xl bg-slate-900/5 dark:bg-white/10 text-slate-800 dark:text-white font-bold text-xs">📋 Salin</button>
+            ${contact.phone ? `<button onclick="openWhatsAppChat('${contact.id}')" class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/25">💬 Buka WhatsApp</button>` : ''}
+          </div>
+          ${contact.phone ? '' : '<p class="text-[10px] text-center text-slate-500">Isi nomor WA kontak (✎ Edit) untuk kirim langsung.</p>'}
+        </div>
+      `;
+    }
+
+    function normalizeWaNumber(phone) {
+      let digits = String(phone || '').replace(/\D/g, '');
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      return digits;
+    }
+
+    function openWhatsAppChat(contactId) {
+      const contact = state.contacts.find((c) => c.id === contactId);
+      const number = normalizeWaNumber(contact?.phone);
+      if (!number) {
+        showToast('Nomor WA kontak belum diisi', '⚠️');
+        return;
+      }
+      closeOverlay();
+      window.open(`https://wa.me/${number}?text=${encodeURIComponent(state.pendingCopyText || '')}`, '_blank', 'noopener,noreferrer');
+    }
+
+    function buildContactSummaryText(contact) {
       const net = getContactNetBalance(contact);
       const latestThree = [...(contact.entries || [])].slice(-3).reverse();
       const lines = latestThree.map((e, i) => `${i + 1}. ${e.note} (${formatRupiah(e.amount)} • ${e.method})`);
-      const waMessage = [
+      return [
         `Halo *${contact.name}*, ringkasan catatan kita:`,
         ...(lines.length ? lines : ['- Belum ada mutasi']),
         `Saldo Bersih: *${formatRupiah(net)}*`,
         `— _${state.userProfile.waFooter}_`
       ].join('\n');
-      state.pendingCopyText = waMessage;
-
-      const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
-      overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold">💬 Pesan WhatsApp</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
-          </div>
-          <pre class="bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl p-3 text-[11px] whitespace-pre-wrap font-sans">${escapeHtml(waMessage)}</pre>
-          <button onclick="copyPendingText('Pesan WA disalin'); closeOverlay();" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs">📋 Salin Pesan</button>
-        </div>
-      `;
     }
 
-    function openShareLinkModal(contactId) {
+    async function shareContactSummary(contactId) {
       const contact = state.contacts.find((c) => c.id === contactId);
       if (!contact) return;
-      const url = `${window.location.origin}${window.location.pathname}?share=${contact.slug}`;
-      state.pendingCopyText = url;
-      const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
-      overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold">🔗 Tautan Ringkasan</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
-          </div>
-          <input type="text" readonly value="${escapeHtml(url)}" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2 text-[11px] font-mono" />
-          <button onclick="copyPendingText('Link disalin'); closeOverlay();" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">Salin Link</button>
-        </div>
-      `;
+      const text = buildContactSummaryText(contact);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `Ringkasan KasKu — ${contact.name}`, text });
+          return;
+        } catch (e) {
+          if (e?.name === 'AbortError') return;
+        }
+      }
+      copyTextToClipboard(text, 'Ringkasan disalin, tinggal tempel');
     }
 
     function openPdfExportModal(contactId) {
@@ -2987,15 +3670,17 @@
       if (!contact) return;
       const todayStr = new Date().toISOString().slice(0, 10);
       state.pendingPdfFileName = `${contact.name.replace(/\s+/g, '')}_${todayStr}.pdf`;
+      state.pendingPdfJob = { kind: 'contact', contactId: contact.id };
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
+        <div class="glass-strong rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-extrabold">📄 Ekspor PDF</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
           <p class="text-xs font-mono">${escapeHtml(state.pendingPdfFileName)}</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Jendela cetak akan terbuka. Pilih <strong>Simpan sebagai PDF</strong> sebagai printer.</p>
           <button onclick="confirmPdfDownload()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">⬇️ Unduh PDF</button>
         </div>
       `;
@@ -3003,22 +3688,112 @@
 
     function confirmPdfDownload() {
       const fileName = state.pendingPdfFileName || 'Laporan_KasKu.pdf';
+      const job = state.pendingPdfJob || { kind: 'monthly' };
       closeOverlay();
-      showToast(`Menyiapkan ${fileName}...`, '📄');
+      let html = '';
+      if (job.kind === 'contact') {
+        const contact = state.contacts.find((c) => c.id === job.contactId);
+        if (!contact) return;
+        html = buildContactReportHtml(contact, fileName);
+      } else {
+        html = buildMonthlyReportHtml(fileName);
+      }
+      printHtmlReport(html, fileName.replace(/\.pdf$/i, ''));
+      showToast('Pilih "Simpan sebagai PDF" di jendela cetak', '📄');
+    }
+
+    function reportShell(title, subtitle, bodyHtml) {
+      return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8" /><title>${escapeHtml(title)}</title>
+        <style>
+          *{box-sizing:border-box} body{font-family:Inter,Arial,sans-serif;color:#0f172a;margin:28px;font-size:12px}
+          .head{display:flex;align-items:center;gap:12px;border-bottom:3px solid #FCA013;padding-bottom:12px;margin-bottom:16px}
+          .head img{width:48px;height:48px} .brand{font-size:22px;font-weight:900;color:#002865} .brand span{color:#FCA013}
+          .sub{color:#475569;font-size:11px} h2{font-size:15px;margin:0 0 4px;color:#002073}
+          .cards{display:flex;gap:10px;margin:12px 0 16px} .card{flex:1;border:1px solid #cbd5e1;border-radius:10px;padding:10px}
+          .card small{color:#64748b;display:block} .card b{font-size:14px}
+          table{width:100%;border-collapse:collapse} th{background:#0555AC;color:#fff;text-align:left;padding:7px;font-size:11px}
+          td{padding:7px;border-bottom:1px solid #e2e8f0;font-size:11px;vertical-align:top} tr:nth-child(even) td{background:#f8fafc}
+          .r{text-align:right;white-space:nowrap} .foot{margin-top:18px;color:#94a3b8;font-size:10px;text-align:center}
+          @page{margin:14mm}
+        </style></head><body>
+        <div class="head"><img src="${getKasKuLogoSrc()}" alt="" /><div><div class="brand">Kas<span>Ku</span></div><div class="sub">Semua Keuangan, Satu Tempat.</div></div></div>
+        <h2>${escapeHtml(title)}</h2><div class="sub">${subtitle}</div>
+        ${bodyHtml}
+        <div class="foot">Dibuat ${escapeHtml(getCurrentTimestampStr())} • KasKu ${APP_VERSION} • ${escapeHtml(state.userProfile.name)}</div>
+        </body></html>`;
+    }
+
+    function buildContactReportHtml(contact, fileName) {
+      const net = getContactNetBalance(contact);
+      const status = net === 0 ? 'LUNAS' : net > 0 ? `Piutang dari ${escapeHtml(contact.name)}` : `Utang kepada ${escapeHtml(contact.name)}`;
+      const rows = [...contact.entries]
+        .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+        .map((e, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(e.createdAt)}</td><td>${DEBT_KIND_LABELS[e.kind] || e.kind}</td><td>${escapeHtml(e.note)}</td><td>${escapeHtml(e.method)}</td><td class="r">${formatRupiah(e.amount)}</td></tr>`)
+        .join('');
+      return reportShell(
+        `Buku Besar — ${contact.name}`,
+        `${escapeHtml(contact.phone || '-')} • ${escapeHtml(contact.note || 'Kontak')}`,
+        `<div class="cards"><div class="card"><small>Status</small><b>${status}</b></div><div class="card"><small>Saldo Bersih</small><b>${formatRupiah(net)}</b></div><div class="card"><small>Jumlah Catatan</small><b>${contact.entries.length}</b></div></div>
+         <table><thead><tr><th>No</th><th>Tanggal</th><th>Jenis</th><th>Catatan</th><th>Metode</th><th class="r">Nominal</th></tr></thead>
+         <tbody>${rows || '<tr><td colspan="6">Belum ada catatan</td></tr>'}</tbody></table>`
+      );
+    }
+
+    function buildMonthlyReportHtml() {
+      const rows = getFilteredMonthlyReportRows();
+      const monthTx = state.transactions.filter((t) => String(t.timestamp || '').startsWith(state.selectedMonth));
+      const income = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const expense = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const typeName = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer', debt: 'Utang/Piutang' };
+      const body = rows
+        .map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.timestamp)}</td><td>${typeName[r.type] || r.type}</td><td>${escapeHtml(r.title)}</td><td>${escapeHtml(r.note || '-')}</td><td>${escapeHtml(getTxWalletLabel(r))}</td><td class="r">${formatRupiah(r.amount)}</td></tr>`)
+        .join('');
+      return reportShell(
+        `Laporan Bulanan — ${formatMonthYearLabel(state.selectedMonth)}`,
+        `${rows.length} transaksi`,
+        `<div class="cards"><div class="card"><small>Pemasukan</small><b style="color:#059669">${formatRupiah(income)}</b></div><div class="card"><small>Pengeluaran</small><b style="color:#e11d48">${formatRupiah(expense)}</b></div><div class="card"><small>Selisih</small><b>${formatRupiahSigned(income - expense)}</b></div></div>
+         <table><thead><tr><th>No</th><th>Waktu</th><th>Tipe</th><th>Judul</th><th>Catatan</th><th>Dompet</th><th class="r">Nominal</th></tr></thead>
+         <tbody>${body || '<tr><td colspan="7">Tidak ada data</td></tr>'}</tbody></table>`
+      );
+    }
+
+    function printHtmlReport(html, title) {
+      const iframe = document.createElement('iframe');
+      iframe.setAttribute('aria-hidden', 'true');
+      iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+      document.body.appendChild(iframe);
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      doc.write(html);
+      doc.close();
+      const prevTitle = document.title;
+      document.title = title;
+      setTimeout(() => {
+        try {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        } catch (e) {
+          showToast('Browser ini tidak mendukung cetak PDF', '⚠️');
+        }
+        setTimeout(() => {
+          document.title = prevTitle;
+          iframe.remove();
+        }, 2000);
+      }, 400);
     }
 
     function openAddContactModal() {
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
+        <div class="glass-strong rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-extrabold">+ Tambah Kontak Baru</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
-          <input id="newContactName" type="text" placeholder="Nama kontak" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold" />
-          <input id="newContactPhone" type="tel" placeholder="Nomor WhatsApp (opsional)" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs" />
-          <input id="newContactNote" type="text" placeholder="Label / catatan" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs" />
+          <input id="newContactName" type="text" placeholder="Nama kontak" class="w-full glass-input border rounded-xl px-3 py-2 text-xs font-semibold" />
+          <input id="newContactPhone" type="tel" placeholder="Nomor WhatsApp (opsional)" class="w-full glass-input border rounded-xl px-3 py-2 text-xs" />
+          <input id="newContactNote" type="text" placeholder="Label / catatan" class="w-full glass-input border rounded-xl px-3 py-2 text-xs" />
           <button onclick="saveNewContact()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">Simpan Kontak</button>
         </div>
       `;
@@ -3049,15 +3824,26 @@
       const wallet = state.wallets.find((w) => w.id === walletId);
       if (!wallet) return;
       const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex flex-col justify-end';
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t border-slate-200 dark:border-slate-800">
+        <div onclick="closeOverlay()" class="flex-1"></div>
+        <div class="glass-strong border-t rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up">
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold">Koreksi Saldo — ${escapeHtml(wallet.name)}</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">${wallet.badge} Ubah Dompet</h2>
+            <button onclick="closeOverlay()" aria-label="Tutup" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
-          <input id="adjustBalanceInput" type="text" inputmode="numeric" value="${formatInputThousands(wallet.balance)}" oninput="this.value = formatInputThousands(this.value)" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-lg font-extrabold" />
-          <button onclick="submitAdjustWallet('${wallet.id}')" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">Perbarui Saldo</button>
+          <div>
+            <label for="adjustNameInput" class="block text-[10px] font-bold text-slate-500 mb-1">Nama Dompet</label>
+            <input id="adjustNameInput" type="text" value="${escapeHtml(wallet.name)}" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
+          </div>
+          <div>
+            <label for="adjustBalanceInput" class="block text-[10px] font-bold text-slate-500 mb-1">Koreksi Saldo (Rp)</label>
+            <input id="adjustBalanceInput" type="text" inputmode="numeric" value="${formatInputThousands(Math.max(0, wallet.balance))}" oninput="this.value = formatInputThousands(this.value)" class="glass-input border w-full rounded-xl px-3 py-2 text-lg font-extrabold text-slate-900 dark:text-white" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="confirmDeleteWallet('${wallet.id}')" class="py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold text-xs">Hapus</button>
+            <button onclick="submitAdjustWallet('${wallet.id}')" class="col-span-2 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/25">Simpan</button>
+          </div>
         </div>
       `;
     }
@@ -3065,15 +3851,50 @@
     function submitAdjustWallet(walletId) {
       const wallet = state.wallets.find((w) => w.id === walletId);
       if (!wallet) return;
+      const name = (document.getElementById('adjustNameInput').value || '').trim();
+      if (!name) {
+        showToast('Nama dompet wajib diisi', '⚠️');
+        return;
+      }
+      wallet.name = name;
       wallet.balance = parseFormattedNumber(document.getElementById('adjustBalanceInput').value);
       persistUserState();
       closeOverlay();
       render();
-      showToast('Saldo dompet diperbarui', '✓');
+      showToast('Dompet diperbarui', '✓');
+    }
+
+    function confirmDeleteWallet(walletId) {
+      const wallet = state.wallets.find((w) => w.id === walletId);
+      if (!wallet) return;
+      if (state.wallets.length <= 1) {
+        showToast('Minimal harus ada 1 dompet', '⚠️');
+        return;
+      }
+      openConfirmSheet({
+        title: `Hapus dompet ${escapeHtml(wallet.name)}?`,
+        message: 'Riwayat transaksi tetap ada, tapi tidak lagi terhubung ke saldo dompet ini.',
+        confirmLabel: 'Hapus Dompet',
+        danger: true,
+        onConfirm: () => {
+          // Bekukan label teks selagi nama dompet masih ada, lalu lepas tautan ID-nya
+          state.transactions.forEach((tx) => {
+            normalizeTx(tx);
+            tx.walletLabel = getTxWalletLabel(tx);
+            if (tx.walletId === walletId) tx.walletId = '';
+            if (tx.fromWalletId === walletId) tx.fromWalletId = '';
+            if (tx.toWalletId === walletId) tx.toWalletId = '';
+          });
+          state.wallets = state.wallets.filter((w) => w.id !== walletId);
+          persistUserState();
+          render();
+          showToast('Dompet dihapus', '🗑️');
+        }
+      });
     }
 
     // Render UI segera tanpa menunggu koneksi SDK Firebase
-    render();
+    setThemeMode(state.themeMode, true);
 
     // Muat Firebase SDK secara asinkron (Non-blocking)
     async function initFirebase() {
@@ -3093,11 +3914,21 @@
         authMod.onAuthStateChanged(auth, async (user) => {
           if (user) {
             await loadAndSubscribeUserDatabase(user);
-            if (state.userProfile.pinEnabled) {
+            let pinReset = false;
+            try {
+              pinReset = sessionStorage.getItem('kasku_pin_reset') === '1';
+              sessionStorage.removeItem('kasku_pin_reset');
+            } catch (e) {}
+            if (pinReset && state.userProfile.pinEnabled) {
+              state.userProfile.pinEnabled = false;
+              persistUserState();
+              showToast('Kunci PIN dinonaktifkan. Atur PIN baru di Kelola Akun.', '🔑');
+            } else if (state.userProfile.pinEnabled) {
               state.isAppLocked = true;
             }
             setThemeMode(state.themeMode, true);
             render();
+            maybeShowDailyReminder();
           } else {
             currentUid = null;
             state = getDefaultSeedData();
