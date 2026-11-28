@@ -121,7 +121,7 @@
 </head>
 <body class="min-h-[100dvh] bg-slate-200/80 dark:bg-black flex flex-col items-center justify-center p-0 selection:bg-indigo-500 selection:text-white">
 
-  <!-- CONTAINER APLIKASI MOBILE (MAKSIMAL 430px TANPA FRAME PALSU) -->
+  <!-- CONTAINER APLIKASI MOBILE (MAKSIMAL 430px) -->
   <main
     id="phoneFrame"
     class="relative w-full max-w-[430px] h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 sm:border-x sm:border-slate-200 sm:dark:border-slate-800 sm:shadow-xl overflow-hidden flex flex-col transition-colors duration-200"
@@ -191,27 +191,7 @@
 
   <textarea id="clipboardHelper" class="sr-only" aria-hidden="true"></textarea>
 
-  <script type="module">
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
-    import {
-      getAuth,
-      onAuthStateChanged,
-      signInWithEmailAndPassword,
-      createUserWithEmailAndPassword,
-      signInWithPopup,
-      GoogleAuthProvider,
-      signOut,
-      updateProfile
-    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-    import {
-      getFirestore,
-      doc,
-      setDoc,
-      getDoc,
-      onSnapshot,
-      serverTimestamp
-    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-
+  <script>
     const FIREBASE_CONFIG = {
       apiKey: 'AIzaSyDjiismZci_FHpG7j-NLOKu_tLUqy1HJew',
       authDomain: 'kasku-app-860fb.firebaseapp.com',
@@ -238,11 +218,13 @@
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
     ];
 
+    let fbModules = null;
     let app = null;
     let auth = null;
     let db = null;
     let currentUid = null;
     let unsubscribeUserDoc = null;
+    let firebaseReady = false;
 
     function getDefaultSeedData(user = null) {
       const now = new Date();
@@ -322,6 +304,17 @@
 
     let state = getDefaultSeedData();
 
+    function normalizeTimestampValue(ts) {
+      if (!ts) return getCurrentTimestampStr();
+      if (typeof ts === 'string') return ts;
+      if (typeof ts === 'object' && typeof ts.toDate === 'function') {
+        const d = ts.toDate();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+      return String(ts);
+    }
+
     function getUserStorageKey(uid) {
       return `${APP_STORAGE_KEY}_${uid || 'guest'}`;
     }
@@ -347,12 +340,11 @@
       const payload = buildSerializableUserState();
       try {
         localStorage.setItem(getUserStorageKey(uid), JSON.stringify(payload));
-      } catch (e) {
-        // Abaikan jika penyimpanan lokal penuh
-      }
+      } catch (e) {}
 
-      if (db) {
+      if (db && fbModules) {
         try {
+          const { doc, setDoc, serverTimestamp } = fbModules;
           await setDoc(
             doc(db, 'kasku_users', uid),
             {
@@ -362,9 +354,7 @@
             },
             { merge: true }
           );
-        } catch (e) {
-          // Fallback ke penyimpanan lokal bila jaringan terputus
-        }
+        } catch (e) {}
       }
     }
 
@@ -384,17 +374,67 @@
         saved.userProfile?.name ||
         base.userProfile.name;
 
+      const safeWallets = Array.isArray(saved.wallets) && saved.wallets.length
+        ? saved.wallets.map((w, idx) => ({
+            id: w?.id || `wallet-${idx}`,
+            name: String(w?.name || 'Dompet'),
+            group: ['Cash', 'Bank', 'E-Wallet'].includes(w?.group) ? w.group : 'Cash',
+            balance: Number(w?.balance) || 0,
+            badge: w?.badge || '💳'
+          }))
+        : base.wallets;
+
+      const safeContacts = Array.isArray(saved.contacts)
+        ? saved.contacts.map((c, idx) => ({
+            id: c?.id || `contact-${idx}`,
+            name: String(c?.name || 'Kontak'),
+            phone: String(c?.phone || ''),
+            note: String(c?.note || 'Kontak'),
+            slug: String(c?.slug || c?.id || `contact-${idx}`),
+            entries: Array.isArray(c?.entries)
+              ? c.entries.map((e, eIdx) => ({
+                  id: e?.id || `entry-${idx}-${eIdx}`,
+                  kind: e?.kind || 'piutang',
+                  amount: Number(e?.amount) || 0,
+                  note: String(e?.note || '-'),
+                  method: String(e?.method || 'Tunai / Manual'),
+                  walletId: e?.walletId || 'none',
+                  createdAt: normalizeTimestampValue(e?.createdAt),
+                  updatedAt: normalizeTimestampValue(e?.updatedAt),
+                  dueDate: String(e?.dueDate || '')
+                }))
+              : []
+          }))
+        : [];
+
+      const safeTransactions = Array.isArray(saved.transactions)
+        ? saved.transactions.map((tx, idx) => ({
+            id: tx?.id || `tx-${idx}`,
+            type: tx?.type || 'expense',
+            subType: tx?.subType || tx?.type || 'expense',
+            title: String(tx?.title || 'Transaksi'),
+            note: String(tx?.note || '-'),
+            amount: Number(tx?.amount) || 0,
+            walletLabel: String(tx?.walletLabel || 'Dompet'),
+            timestamp: normalizeTimestampValue(tx?.timestamp),
+            contactId: tx?.contactId || '',
+            ledgerId: tx?.ledgerId || ''
+          }))
+        : [];
+
       state = {
         ...base,
         displayMode: state.displayMode || 'clean',
         themeMode: saved.themeMode || state.themeMode || 'light',
-        selectedMonth: saved.selectedMonth || base.selectedMonth,
-        lastBackupAt: saved.lastBackupAt || 'Belum pernah dibackup',
+        selectedMonth: typeof saved.selectedMonth === 'string' && saved.selectedMonth.length >= 7
+          ? saved.selectedMonth.slice(0, 7)
+          : base.selectedMonth,
+        lastBackupAt: String(saved.lastBackupAt || 'Belum pernah dibackup'),
         userProfile: {
           ...base.userProfile,
           ...(saved.userProfile || {}),
-          name: resolvedName,
-          email: user?.email || saved.userProfile?.email || ''
+          name: String(resolvedName || 'Pengguna KasKu'),
+          email: String(user?.email || saved.userProfile?.email || '')
         },
         expenseCategories: Array.isArray(saved.expenseCategories) && saved.expenseCategories.length
           ? saved.expenseCategories
@@ -402,11 +442,9 @@
         incomeCategories: Array.isArray(saved.incomeCategories) && saved.incomeCategories.length
           ? saved.incomeCategories
           : base.incomeCategories,
-        wallets: Array.isArray(saved.wallets) && saved.wallets.length
-          ? saved.wallets
-          : base.wallets,
-        contacts: Array.isArray(saved.contacts) ? saved.contacts : [],
-        transactions: Array.isArray(saved.transactions) ? saved.transactions : []
+        wallets: safeWallets,
+        contacts: safeContacts,
+        transactions: safeTransactions
       };
     }
 
@@ -425,8 +463,9 @@
         localSaved = null;
       }
 
-      if (db) {
+      if (db && fbModules) {
         try {
+          const { doc, getDoc, onSnapshot } = fbModules;
           const ref = doc(db, 'kasku_users', user.uid);
           const snap = await getDoc(ref);
           if (snap.exists()) {
@@ -443,7 +482,7 @@
               document.activeElement &&
               ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName);
             if (!isInputFocused) {
-              applyLoadedUserData(remoteData, auth.currentUser || user);
+              applyLoadedUserData(remoteData, auth?.currentUser || user);
               setThemeMode(state.themeMode, true);
               render();
             }
@@ -592,7 +631,7 @@
               onclick="handleGoogleSignIn()"
               class="w-full py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition"
             >
-              <span>G</span>
+              <span class="font-extrabold text-blue-600">G</span>
               <span>Masuk dengan Google</span>
             </button>
           </form>
@@ -622,11 +661,12 @@
 
     async function handleEmailAuthSubmit(event) {
       event.preventDefault();
-      if (!auth) {
-        showToast('Firebase Auth belum siap', '⚠️');
+      if (!auth || !fbModules) {
+        showToast('Menghubungkan ke server autentikasi, coba sebentar lagi...', '⏳');
         return;
       }
 
+      const { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } = fbModules;
       const email = (document.getElementById('authEmailInput')?.value || '').trim();
       const password = document.getElementById('authPasswordInput')?.value || '';
       const fullName = (document.getElementById('authNameInput')?.value || '').trim();
@@ -653,19 +693,28 @@
           ? 'Email sudah terdaftar, silakan masuk'
           : err?.code === 'auth/invalid-credential'
           ? 'Email atau password salah'
+          : err?.code === 'auth/unauthorized-domain'
+          ? 'Tambahkan domain ini di Firebase Console → Authentication → Authorized domains'
           : err?.message || 'Gagal autentikasi';
         showToast(msg, '⚠️');
       }
     }
 
     async function handleGoogleSignIn() {
-      if (!auth) return;
+      if (!auth || !fbModules) {
+        showToast('Menghubungkan ke layanan Google...', '⏳');
+        return;
+      }
       try {
+        const { signInWithPopup, GoogleAuthProvider } = fbModules;
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
         showToast('Berhasil masuk dengan Google', '✓');
       } catch (err) {
-        showToast(err?.message || 'Login Google dibatalkan', '⚠️');
+        const msg = err?.code === 'auth/unauthorized-domain'
+          ? 'Tambahkan kasku-eltic.vercel.app di Firebase Authorized Domains'
+          : err?.message || 'Login Google dibatalkan';
+        showToast(msg, '⚠️');
       }
     }
 
@@ -794,6 +843,7 @@
     function showToast(msg, icon = '✓') {
       const box = document.getElementById('toastBox');
       const text = document.getElementById('toastMessage');
+      if (!box || !text) return;
       text.innerHTML = `<span class="text-emerald-400 font-bold">${icon}</span><span>${escapeHtml(msg)}</span>`;
       box.classList.remove('opacity-0', '-translate-y-2');
       box.classList.add('opacity-100', 'translate-y-0');
@@ -802,7 +852,7 @@
       toastTimer = setTimeout(() => {
         box.classList.remove('opacity-100', 'translate-y-0');
         box.classList.add('opacity-0', '-translate-y-2');
-      }, 2500);
+      }, 2800);
     }
 
     function copyTextToClipboard(text, successMsg) {
@@ -868,7 +918,8 @@
       state.selectedLedgerIds = [];
       closeOverlay();
       render();
-      document.getElementById('screenContent').scrollTop = 0;
+      const sc = document.getElementById('screenContent');
+      if (sc) sc.scrollTop = 0;
     }
 
     function openContactProfile(contactId) {
@@ -878,7 +929,8 @@
       state.selectedLedgerIds = [];
       closeOverlay();
       render();
-      document.getElementById('screenContent').scrollTop = 0;
+      const sc = document.getElementById('screenContent');
+      if (sc) sc.scrollTop = 0;
     }
 
     function updateNavHighlight() {
@@ -931,33 +983,47 @@
        RENDER LAYAR UTAMA
        ========================================================================= */
     function render() {
-      updateNavHighlight();
-      renderAuthScreen();
-      renderLockScreen();
-      const container = document.getElementById('screenContent');
+      try {
+        updateNavHighlight();
+        renderAuthScreen();
+        renderLockScreen();
+        const container = document.getElementById('screenContent');
+        if (!container) return;
 
-      if (state.activeTab === 'home') {
-        container.innerHTML = renderHomeScreen();
-      } else if (state.activeTab === 'transactions') {
-        container.innerHTML = renderTransactionsScreen();
-      } else if (state.activeTab === 'debts') {
-        if (state.selectedContactId) {
-          container.innerHTML = renderContactDetailScreen(state.selectedContactId);
-        } else {
-          container.innerHTML = renderDebtsListScreen();
+        if (state.activeTab === 'home') {
+          container.innerHTML = renderHomeScreen();
+        } else if (state.activeTab === 'transactions') {
+          container.innerHTML = renderTransactionsScreen();
+        } else if (state.activeTab === 'debts') {
+          if (state.selectedContactId) {
+            container.innerHTML = renderContactDetailScreen(state.selectedContactId);
+          } else {
+            container.innerHTML = renderDebtsListScreen();
+          }
+        } else if (state.activeTab === 'wallets') {
+          container.innerHTML = renderWalletsScreen();
+        } else if (state.activeTab === 'account') {
+          container.innerHTML = renderManageAccountScreen();
+        } else if (state.activeTab === 'categories') {
+          container.innerHTML = renderManageCategoriesScreen();
+        } else if (state.activeTab === 'reports') {
+          container.innerHTML = renderReportsScreen();
+        } else if (state.activeTab === 'backup') {
+          container.innerHTML = renderBackupScreen();
+        } else if (state.activeTab === 'settings') {
+          container.innerHTML = renderAppSettingsScreen();
         }
-      } else if (state.activeTab === 'wallets') {
-        container.innerHTML = renderWalletsScreen();
-      } else if (state.activeTab === 'account') {
-        container.innerHTML = renderManageAccountScreen();
-      } else if (state.activeTab === 'categories') {
-        container.innerHTML = renderManageCategoriesScreen();
-      } else if (state.activeTab === 'reports') {
-        container.innerHTML = renderReportsScreen();
-      } else if (state.activeTab === 'backup') {
-        container.innerHTML = renderBackupScreen();
-      } else if (state.activeTab === 'settings') {
-        container.innerHTML = renderAppSettingsScreen();
+      } catch (err) {
+        const container = document.getElementById('screenContent');
+        if (container) {
+          container.innerHTML = `
+            <div class="p-4 mt-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 space-y-2">
+              <p class="text-xs font-extrabold">Terjadi kendala memuat tampilan</p>
+              <p class="text-[11px] font-mono break-all">${escapeHtml(err?.message || 'Unknown error')}</p>
+              <button onclick="localStorage.clear(); location.reload();" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold">Muat Ulang Aplikasi</button>
+            </div>
+          `;
+        }
       }
     }
 
@@ -1039,6 +1105,7 @@
                     ${topContacts
                       .map((c) => {
                         const isPiutang = c.net > 0;
+                        const initial = (c.name || 'K').charAt(0).toUpperCase();
                         return `
                           <button
                             onclick="openContactProfile('${c.id}')"
@@ -1046,7 +1113,7 @@
                           >
                             <div class="flex items-center gap-1.5">
                               <div class="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] flex items-center justify-center shrink-0">
-                                ${escapeHtml(c.name.charAt(0))}
+                                ${escapeHtml(initial)}
                               </div>
                               <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(c.name)}</span>
                             </div>
@@ -1132,7 +1199,7 @@
     }
 
     function renderTransactionsScreen() {
-      const monthTx = state.transactions.filter((t) => (t.timestamp || '').startsWith(state.selectedMonth));
+      const monthTx = state.transactions.filter((t) => String(t.timestamp || '').startsWith(state.selectedMonth));
       const monthlyIncome = monthTx.filter((t) => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
       const monthlyExpense = monthTx.filter((t) => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
       const monthlyDiff = monthlyIncome - monthlyExpense;
@@ -1319,12 +1386,13 @@
                         : isPiutang
                         ? 'text-emerald-600 dark:text-emerald-400'
                         : 'text-rose-600 dark:text-rose-400';
+                      const initial = (c.name || 'K').charAt(0).toUpperCase();
 
                       return `
                         <div class="wf-card w-full bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2">
                           <button onclick="openContactProfile('${c.id}')" class="flex items-center gap-3 min-w-0 flex-1 text-left">
                             <div class="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-extrabold text-sm flex items-center justify-center shrink-0">
-                              ${escapeHtml(c.name.charAt(0).toUpperCase())}
+                              ${escapeHtml(initial)}
                             </div>
                             <div class="min-w-0">
                               <div class="flex items-center gap-1.5">
@@ -1363,6 +1431,7 @@
       const net = getContactNetBalance(contact);
       const isLunas = net === 0;
       const isPiutang = net > 0;
+      const initial = (contact.name || 'K').charAt(0).toUpperCase();
       const statusLabel = isLunas
         ? 'Status: LUNAS (Saldo Bersih Rp 0)'
         : isPiutang
@@ -1385,7 +1454,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="flex items-center gap-3">
                 <div class="w-11 h-11 rounded-2xl bg-white/20 text-white font-extrabold text-base flex items-center justify-center shrink-0">
-                  ${escapeHtml(contact.name.charAt(0).toUpperCase())}
+                  ${escapeHtml(initial)}
                 </div>
                 <div>
                   <h1 class="text-base font-extrabold tracking-tight">${escapeHtml(contact.name)}</h1>
@@ -1544,6 +1613,7 @@
 
     function renderManageAccountScreen() {
       const p = state.userProfile;
+      const initial = (p.name || 'P').charAt(0).toUpperCase();
       return `
         <div class="space-y-4">
           <div class="flex items-center justify-between pt-1">
@@ -1558,7 +1628,7 @@
           <div class="wf-card bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex items-center gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div class="w-11 h-11 rounded-2xl bg-blue-700 text-white font-extrabold text-base flex items-center justify-center shrink-0">
-                ${escapeHtml(p.name.charAt(0).toUpperCase())}
+                ${escapeHtml(initial)}
               </div>
               <div class="min-w-0">
                 <p class="text-sm font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.name)}</p>
@@ -1702,7 +1772,7 @@
     }
 
     function getFilteredMonthlyReportRows() {
-      const monthTx = state.transactions.filter((t) => (t.timestamp || '').startsWith(state.selectedMonth));
+      const monthTx = state.transactions.filter((t) => String(t.timestamp || '').startsWith(state.selectedMonth));
       if (state.reportScope === 'cashflow') {
         return monthTx.filter((t) => t.type === 'income' || t.type === 'expense' || t.type === 'transfer');
       }
@@ -1714,7 +1784,7 @@
 
     function renderReportsScreen() {
       const rows = getFilteredMonthlyReportRows();
-      const monthTxAll = state.transactions.filter((t) => (t.timestamp || '').startsWith(state.selectedMonth));
+      const monthTxAll = state.transactions.filter((t) => String(t.timestamp || '').startsWith(state.selectedMonth));
       const incomeTotal = monthTxAll.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
       const expenseTotal = monthTxAll.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
       const netFlow = incomeTotal - expenseTotal;
@@ -2095,9 +2165,9 @@
       }
       currentUid = null;
       state = getDefaultSeedData();
-      if (auth) {
+      if (auth && fbModules) {
         try {
-          await signOut(auth);
+          await fbModules.signOut(auth);
         } catch (e) {}
       }
       render();
@@ -2368,6 +2438,7 @@
 
     function closeOverlay() {
       const overlay = document.getElementById('overlayContainer');
+      if (!overlay) return;
       overlay.classList.add('hidden');
       overlay.innerHTML = '';
     }
@@ -2897,7 +2968,7 @@
         showToast('Nama kontak wajib diisi', '⚠️');
         return;
       }
-      const id = name.toLowerCase().replace(/[^a-z0-9]/g, '') + '-' + Date.now().toString().slice(-4);
+      const id = (name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'kontak') + '-' + Date.now().toString().slice(-4);
       state.contacts.unshift({
         id,
         name,
@@ -2939,85 +3010,44 @@
       showToast('Saldo dompet diperbarui', '✓');
     }
 
-    Object.assign(window, {
-      setAuthTab,
-      toggleAuthPasswordVisibility,
-      handleEmailAuthSubmit,
-      handleGoogleSignIn,
-      shiftSelectedMonth,
-      formatInputThousands,
-      copyPendingText,
-      setDisplayMode,
-      setThemeMode,
-      toggleThemeMode,
-      switchTab,
-      openContactProfile,
-      openMenuDrawer,
-      openInstallPwaModal,
-      openFeedbackBugModal,
-      submitFeedbackToWhatsApp,
-      logoutCurrentUser,
-      lockApplicationNow,
-      handleLockPinKey,
-      saveAccountProfile,
-      saveAccountPin,
-      togglePushNotification,
-      openCategoryModal,
-      saveCategoryForm,
-      deleteCategory,
-      openAddWalletModal,
-      saveNewWallet,
-      openEditContactModal,
-      saveEditedContact,
-      deleteContact,
-      openInputSheet,
-      closeOverlay,
-      switchInputType,
-      handleCalcKey,
-      saveUnifiedTransaction,
-      openSettleModal,
-      submitSettlePayment,
-      toggleBulkDeleteMode,
-      toggleSelectLedger,
-      executeBulkDelete,
-      openWhatsAppModal,
-      openShareLinkModal,
-      openPdfExportModal,
-      confirmPdfDownload,
-      openAddContactModal,
-      saveNewContact,
-      openAdjustWalletModal,
-      submitAdjustWallet,
-      exportMonthlyExcel,
-      openMonthlyPdfPreviewModal,
-      downloadJsonBackup,
-      handleRestoreJsonFile
-    });
+    // Render UI segera tanpa menunggu koneksi SDK Firebase
+    render();
 
-    try {
-      app = initializeApp(FIREBASE_CONFIG);
-      auth = getAuth(app);
-      db = getFirestore(app);
+    // Muat Firebase SDK secara asinkron (Non-blocking)
+    async function initFirebase() {
+      try {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js')
+        ]);
 
-      onAuthStateChanged(auth, async (user) => {
-        if (user) {
-          await loadAndSubscribeUserDatabase(user);
-          if (state.userProfile.pinEnabled) {
-            state.isAppLocked = true;
+        fbModules = { ...appMod, ...authMod, ...fsMod };
+        app = appMod.initializeApp(FIREBASE_CONFIG);
+        auth = authMod.getAuth(app);
+        db = fsMod.getFirestore(app);
+        firebaseReady = true;
+
+        authMod.onAuthStateChanged(auth, async (user) => {
+          if (user) {
+            await loadAndSubscribeUserDatabase(user);
+            if (state.userProfile.pinEnabled) {
+              state.isAppLocked = true;
+            }
+            setThemeMode(state.themeMode, true);
+            render();
+          } else {
+            currentUid = null;
+            state = getDefaultSeedData();
+            render();
           }
-          setThemeMode(state.themeMode, true);
-          render();
-        } else {
-          currentUid = null;
-          state = getDefaultSeedData();
-          render();
-        }
-      });
-    } catch (e) {
-      render();
+        });
+      } catch (err) {
+        firebaseReady = false;
+      }
     }
 
-    render();
+    initFirebase();
   </script>
 </body>
 </html>
