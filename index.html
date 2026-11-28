@@ -354,9 +354,40 @@
             },
             { merge: true }
           );
-        } catch (e) {}
+        } catch (e) {
+          reportSyncError('simpan', e);
+        }
       }
     }
+
+    let lastSyncErrorAt = 0;
+    function reportSyncError(action, e) {
+      console.error(`[KasKu] Gagal ${action} data cloud:`, e);
+      const now = Date.now();
+      if (now - lastSyncErrorAt < 8000) return;
+      lastSyncErrorAt = now;
+      const msg = e?.code === 'permission-denied'
+        ? 'Sinkron gagal: akses Firestore ditolak (cek Firestore Rules)'
+        : e?.code === 'unavailable'
+        ? 'Offline: data tersimpan lokal, akan sinkron saat online'
+        : `Sinkron gagal (${e?.code || e?.message || 'unknown'})`;
+      showToast(msg, '⚠️');
+    }
+
+    let pendingRemoteData = null;
+    document.addEventListener('focusout', () => {
+      setTimeout(() => {
+        const el = document.activeElement;
+        const stillTyping = el && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName);
+        if (pendingRemoteData && !stillTyping) {
+          const data = pendingRemoteData;
+          pendingRemoteData = null;
+          applyLoadedUserData(data, auth?.currentUser);
+          setThemeMode(state.themeMode, true);
+          render();
+        }
+      }, 0);
+    });
 
     function applyLoadedUserData(saved, user) {
       const base = getDefaultSeedData(user);
@@ -475,20 +506,31 @@
             await persistUserState();
           }
 
-          unsubscribeUserDoc = onSnapshot(ref, (docSnap) => {
-            if (!docSnap.exists()) return;
-            const remoteData = docSnap.data();
-            const isInputFocused =
-              document.activeElement &&
-              ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName);
-            if (!isInputFocused) {
+          unsubscribeUserDoc = onSnapshot(
+            ref,
+            (docSnap) => {
+              if (!docSnap.exists()) return;
+              // Abaikan echo dari tulisan lokal yang belum terkonfirmasi server
+              if (docSnap.metadata.hasPendingWrites) return;
+              const remoteData = docSnap.data();
+              const isInputFocused =
+                document.activeElement &&
+                ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName);
+              if (isInputFocused) {
+                // Jangan dibuang: terapkan setelah user selesai mengetik
+                pendingRemoteData = remoteData;
+                return;
+              }
+              pendingRemoteData = null;
               applyLoadedUserData(remoteData, auth?.currentUser || user);
               setThemeMode(state.themeMode, true);
               render();
-            }
-          });
+            },
+            (err) => reportSyncError('memantau', err)
+          );
           return;
         } catch (e) {
+          reportSyncError('memuat', e);
           applyLoadedUserData(localSaved, user);
           return;
         }
