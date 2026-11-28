@@ -237,6 +237,7 @@
     };
 
     const APP_STORAGE_KEY = 'kasku_vercel_user_data_v1';
+    const APP_VERSION = '3.2.2';
     const PAYMENT_METHOD_GROUPS = [
       { label: 'QRIS', options: ['QRIS'] },
       { label: 'E-Wallet', options: ['GoPay', 'OCTO Pay', 'ShopeePay', 'DANA', 'OVO'] },
@@ -489,6 +490,16 @@
       `;
     }
 
+    function renderBrandFooter(compact = false) {
+      return `
+        <footer class="${compact ? 'pt-3 pb-1' : 'pt-5 pb-2'} text-center space-y-0.5 select-none">
+          <p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">KasKu ${APP_VERSION}</p>
+          <p class="text-[10px] text-slate-500 dark:text-slate-400">Copyright 2026 Elmirats Technology &amp; Innovation Center (Eltic)</p>
+          <p class="text-[10px] font-medium text-slate-500 dark:text-slate-400">Powered by: <strong class="text-slate-700 dark:text-slate-200">Rizki Pratama</strong></p>
+        </footer>
+      `;
+    }
+
     function renderAuthScreen() {
       const authEl = document.getElementById('authScreenContainer');
       if (!authEl) return;
@@ -607,6 +618,8 @@
                 : 'Sudah punya akun? <button type="button" onclick="setAuthTab(\'login\')" class="font-bold text-blue-700 dark:text-blue-400 hover:underline">Masuk di sini</button>'
             }
           </p>
+
+          ${renderBrandFooter(true)}
         </div>
       `;
     }
@@ -1091,6 +1104,8 @@
               }
             </div>
           </div>
+
+          ${renderBrandFooter(false)}
         </div>
       `;
     }
@@ -1955,6 +1970,12 @@
               <span class="text-base w-5 text-center">↪️</span>
               <span>Keluar</span>
             </button>
+
+            <div class="pt-1.5 px-2 text-center space-y-0.5">
+              <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300">KasKu ${APP_VERSION}</p>
+              <p class="text-[9px] text-slate-400 dark:text-slate-500 leading-tight">Copyright 2026 Elmirats Technology &amp; Innovation Center (Eltic)</p>
+              <p class="text-[9px] text-slate-500 dark:text-slate-400">Powered by: <strong class="text-slate-700 dark:text-slate-200">Rizki Pratama</strong></p>
+            </div>
           </div>
         </aside>
         <div onclick="closeOverlay()" class="flex-1 h-full"></div>
