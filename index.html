@@ -444,6 +444,90 @@
       return String(ts);
     }
 
+    const LAST_SESSION_KEY = 'kasku_last_uid';
+    let sessionUnlocked = false;
+    let hiddenSince = 0;
+    const AUTO_LOCK_AFTER_MS = 60 * 1000;
+
+    function rememberSession(uid) {
+      try {
+        localStorage.setItem(LAST_SESSION_KEY, uid);
+      } catch (e) {}
+    }
+
+    function forgetSession() {
+      try {
+        localStorage.removeItem(LAST_SESSION_KEY);
+      } catch (e) {}
+    }
+
+    // Buka aplikasi langsung dari data di HP (tanpa form login), lalu Firebase
+    // memverifikasi sesi di belakang layar. Kalau PIN aktif → langsung layar PIN.
+    function bootFromLocalSession() {
+      let lastUid = '';
+      try {
+        lastUid = localStorage.getItem(LAST_SESSION_KEY) || '';
+      } catch (e) {}
+      if (!lastUid) return;
+      let saved = null;
+      try {
+        saved = JSON.parse(localStorage.getItem(getUserStorageKey(lastUid)) || 'null');
+      } catch (e) {}
+      if (!saved) return;
+      currentUid = lastUid;
+      applyLoadedUserData(saved, { uid: lastUid, email: saved.userProfile?.email || '' });
+      if (state.userProfile.pinEnabled) {
+        state.isAppLocked = true;
+        sessionUnlocked = false;
+      }
+    }
+
+    // Kunci lagi otomatis jika aplikasi ditinggal (di background) lebih dari 1 menit
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenSince = Date.now();
+        return;
+      }
+      if (
+        hiddenSince &&
+        Date.now() - hiddenSince >= AUTO_LOCK_AFTER_MS &&
+        currentUid &&
+        state.userProfile?.pinEnabled &&
+        !state.isAppLocked
+      ) {
+        closeOverlay();
+        state.isAppLocked = true;
+        state.pinInputBuffer = '';
+        sessionUnlocked = false;
+        renderLockScreen();
+      }
+      hiddenSince = 0;
+    });
+
+    function maybeSuggestPinSetup() {
+      if (!currentUid || state.userProfile.pinEnabled || state.isAppLocked) return;
+      const key = `kasku_pin_prompted_${currentUid}`;
+      try {
+        if (localStorage.getItem(key)) return;
+        localStorage.setItem(key, '1');
+      } catch (e) {
+        return;
+      }
+      openConfirmSheet({
+        title: 'Buka KasKu cukup pakai PIN?',
+        message: 'Login kamu sudah tersimpan di perangkat ini. Aktifkan PIN 6 digit supaya data tetap aman setiap aplikasi dibuka.',
+        confirmLabel: 'Atur PIN',
+        onConfirm: () => {
+          switchTab('account');
+          setTimeout(() => {
+            const el = document.getElementById('accNewPinInput');
+            el?.scrollIntoView({ block: 'center' });
+            el?.focus();
+          }, 150);
+        }
+      });
+    }
+
     function getUserStorageKey(uid) {
       return `${APP_STORAGE_KEY}_${uid || 'guest'}`;
     }
@@ -471,7 +555,7 @@
         localStorage.setItem(getUserStorageKey(uid), JSON.stringify(payload));
       } catch (e) {}
 
-      if (db && fbModules) {
+      if (db && fbModules && auth?.currentUser) {
         try {
           const { doc, setDoc, serverTimestamp } = fbModules;
           await setDoc(
@@ -522,11 +606,28 @@
       return list.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
     }
 
+    const UI_STATE_KEYS = [
+      'activeTab', 'selectedContactId', 'txFilter', 'contactFilter', 'contactSearch', 'settingsCategoryTab',
+      'reportScope', 'isAppLocked', 'pinInputBuffer', 'authTab', 'bulkDeleteMode', 'selectedLedgerIds',
+      'pendingCopyText', 'pendingPdfFileName', 'pendingPdfJob'
+    ];
+
+    function pickUiState(src) {
+      const ui = {};
+      UI_STATE_KEYS.forEach((k) => {
+        if (src && src[k] !== undefined) ui[k] = src[k];
+      });
+      return ui;
+    }
+
     function applyLoadedUserData(saved, user) {
       const base = getDefaultSeedData(user);
+      // Sebelumnya setiap update dari cloud melempar user ke Beranda & bisa membuka kunci PIN
+      const ui = pickUiState(state);
       if (!saved || typeof saved !== 'object') {
         state = {
           ...base,
+          ...ui,
           displayMode: state.displayMode || 'clean',
           themeMode: state.themeMode || 'light'
         };
@@ -545,7 +646,11 @@
             name: String(w?.name || 'Dompet'),
             group: ['Cash', 'Bank', 'E-Wallet'].includes(w?.group) ? w.group : 'Cash',
             balance: Number(w?.balance) || 0,
-            badge: w?.badge || '💳'
+            badge: w?.badge || '💳',
+            iconType: ['emoji', 'text', 'image'].includes(w?.iconType) ? w.iconType : 'emoji',
+            iconColor: String(w?.iconColor || ''),
+            iconText: String(w?.iconText || ''),
+            iconImage: typeof w?.iconImage === 'string' && w.iconImage.startsWith('data:image/') ? w.iconImage : ''
           }))
         : base.wallets;
 
@@ -595,6 +700,7 @@
 
       state = {
         ...base,
+        ...ui,
         displayMode: state.displayMode || 'clean',
         themeMode: saved.themeMode || state.themeMode || 'light',
         selectedMonth: typeof saved.selectedMonth === 'string' && saved.selectedMonth.length >= 7
@@ -885,6 +991,7 @@
           };
           if (fullName) state.userProfile.name = fullName;
           currentUid = cred.user.uid;
+          rememberSession(cred.user.uid);
           await persistUserState();
           pendingRegisterName = '';
           render();
@@ -1028,6 +1135,30 @@
 
       const netWorth = totalWallets + totalPiutang - totalUtang;
       return { totalWallets, totalPiutang, totalUtang, netWorth };
+    }
+
+    const WALLET_ICON_COLORS = ['#0555AC', '#002073', '#0EA5E9', '#0D9488', '#16A34A', '#65A30D', '#F59E0B', '#EA580C', '#DC2626', '#DB2777', '#7C3AED', '#475569'];
+    const WALLET_EMOJI_CHOICES = ['💵', '🏦', '📱', '💳', '🪙', '💰', '🐷', '🏧', '💼', '🛒', '📈', '🏠'];
+
+    function safeIconColor(c) {
+      return /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#0555AC';
+    }
+
+    function getWalletInitials(name) {
+      const words = String(name || '?').trim().split(/\s+/).filter(Boolean);
+      if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+      return String(name || '?').trim().slice(0, 3).toUpperCase();
+    }
+
+    function renderWalletIcon(w, sizeClass = 'w-10 h-10', textSize = 'text-[11px]') {
+      if (w.iconType === 'image' && w.iconImage) {
+        return `<img src="${escapeHtml(w.iconImage)}" alt="" class="${sizeClass} rounded-xl object-contain bg-white shrink-0 border border-white/70 dark:border-white/10 shadow-sm" />`;
+      }
+      if (w.iconType === 'text') {
+        const raw = String(w.iconText || getWalletInitials(w.name)).slice(0, 4);
+        return `<span class="${sizeClass} rounded-xl shrink-0 flex items-center justify-center font-black ${raw.length > 3 ? 'text-[9px]' : textSize} text-white tracking-tight shadow-sm" style="background:${safeIconColor(w.iconColor)}">${escapeHtml(raw)}</span>`;
+      }
+      return `<span class="${sizeClass} rounded-xl bg-slate-900/5 dark:bg-white/10 flex items-center justify-center text-lg shrink-0">${escapeHtml(w.badge || '💳')}</span>`;
     }
 
     function getWalletName(walletId) {
@@ -1477,9 +1608,12 @@
       if (!tx) return tx;
       const label = String(tx.walletLabel || '');
       if (tx.type === 'expense' || tx.type === 'income') {
-        const parts = label.split(' • ');
-        if (!tx.method) tx.method = parts.length > 1 ? parts[0] : 'Tunai / Manual';
-        if (!tx.walletId) tx.walletId = findWalletIdByName(parts[parts.length - 1]);
+        // Hanya transaksi lama (v1.0) yang perlu dibaca dari label teks
+        if (!tx.walletId) {
+          const parts = label.split(' • ');
+          if (!tx.method && parts.length > 1) tx.method = parts[0];
+          tx.walletId = findWalletIdByName(parts[parts.length - 1]);
+        }
         if (!tx.category) tx.category = tx.title;
       } else if (tx.type === 'transfer') {
         const [from, to] = label.split(' → ');
@@ -1505,7 +1639,7 @@
         return `${getWalletName(tx.fromWalletId)} → ${getWalletName(tx.toWalletId)}`;
       }
       if ((tx.type === 'expense' || tx.type === 'income') && tx.walletId) {
-        return `${tx.method || '-'} • ${getWalletName(tx.walletId)}`;
+        return tx.method ? `${tx.method} • ${getWalletName(tx.walletId)}` : getWalletName(tx.walletId);
       }
       if (tx.type === 'debt' && tx.walletId) {
         return tx.walletId === 'none' ? tx.method || '-' : `${tx.method || '-'} • ${getWalletName(tx.walletId)}`;
@@ -1585,7 +1719,8 @@
       const contact = tx.contactId ? state.contacts.find((c) => c.id === tx.contactId) : null;
       const rows = [['Jenis', typeLabel], ['Waktu', tx.timestamp]];
       if (tx.type === 'expense' || tx.type === 'income') {
-        rows.push(['Kategori', tx.category || tx.title], ['Dompet', getWalletName(tx.walletId)], ['Metode', tx.method || '-']);
+        rows.push(['Kategori', tx.category || tx.title], ['Dompet', getWalletName(tx.walletId)]);
+        if (tx.method) rows.push(['Metode', tx.method]);
       } else if (tx.type === 'transfer') {
         rows.push(['Dari', getWalletName(tx.fromWalletId)], ['Ke', getWalletName(tx.toWalletId)]);
       } else if (tx.type === 'debt') {
@@ -2033,7 +2168,7 @@
                         (w) => `
                         <div class="wf-card glass p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
                           <div class="flex items-center gap-2.5">
-                            <span class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 flex items-center justify-center text-base">${w.badge}</span>
+                            ${renderWalletIcon(w, 'w-10 h-10')}
                             <div>
                               <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(w.name)}</p>
                               <p class="text-[10px] text-slate-400">${w.group}</p>
@@ -2727,6 +2862,8 @@
         unsubscribeUserDoc = null;
       }
       currentUid = null;
+      sessionUnlocked = false;
+      forgetSession();
       state = getDefaultSeedData();
       if (auth && fbModules) {
         try {
@@ -2738,8 +2875,14 @@
     }
 
     function lockApplicationNow() {
+      if (!state.userProfile.pinEnabled) {
+        showToast('Aktifkan PIN dulu di Kelola Akun', '🔢');
+        switchTab('account');
+        return;
+      }
       closeOverlay();
       state.isAppLocked = true;
+      sessionUnlocked = false;
       state.pinInputBuffer = '';
       renderLockScreen();
     }
@@ -2795,6 +2938,7 @@
       if (state.pinInputBuffer.length === 6) {
         if (state.pinInputBuffer === state.userProfile.appPin) {
           state.isAppLocked = false;
+          sessionUnlocked = true;
           state.pinInputBuffer = '';
           renderLockScreen();
           showToast('Aplikasi dibuka', '🔓');
@@ -3061,11 +3205,12 @@
         return;
       }
       const badge = group === 'Bank' ? '🏦' : group === 'E-Wallet' ? '📱' : '💵';
-      state.wallets.push({ id: 'wallet-' + Date.now(), name, group, balance, badge });
+      const iconColor = group === 'Bank' ? '#0555AC' : group === 'E-Wallet' ? '#0EA5E9' : '#16A34A';
+      state.wallets.push({ id: 'wallet-' + Date.now(), name, group, balance, badge, iconType: 'text', iconColor, iconText: getWalletInitials(name), iconImage: '' });
       persistUserState();
       closeOverlay();
       render();
-      showToast(`Dompet ${name} ditambahkan`, '✓');
+      showToast(`Dompet ${name} ditambahkan. Ketuk "Ubah" untuk ganti ikon`, '✓');
     }
 
     function openEditContactModal(contactId) {
@@ -3279,10 +3424,6 @@
               <select id="inpWallet" class="${selectCls}">${buildWalletOptions(false, editing?.walletId || 'tunai')}</select>
             </div>
           </div>
-          <div>
-            <label for="inpMethod" class="block text-[10px] font-bold text-slate-500 mb-1">Metode</label>
-            <select id="inpMethod" class="${selectCls}">${buildPaymentMethodOptions(editing?.method || 'Tunai / Manual')}</select>
-          </div>
         `;
       } else if (t === 'transfer') {
         dynamicFieldsHtml = `
@@ -3417,8 +3558,7 @@
       if (t === 'expense' || t === 'income') {
         const category = document.getElementById('inpCategory').value;
         const walletId = document.getElementById('inpWallet').value;
-        const method = document.getElementById('inpMethod').value;
-        data = { ...empty, type: t, subType: t, title: category, category, note: note || category, amount, walletId, method, timestamp };
+        data = { ...empty, type: t, subType: t, title: category, category, note: note || category, amount, walletId, method: '', timestamp };
       } else if (t === 'transfer') {
         const fromWalletId = document.getElementById('inpFromWallet').value;
         const toWalletId = document.getElementById('inpToWallet').value;
@@ -3820,21 +3960,43 @@
       showToast(`Kontak ${name} ditambahkan`, '✓');
     }
 
+    let walletIconDraft = null;
+
     function openAdjustWalletModal(walletId) {
       const wallet = state.wallets.find((w) => w.id === walletId);
       if (!wallet) return;
+      walletIconDraft = {
+        iconType: wallet.iconType || 'emoji',
+        badge: wallet.badge || '💳',
+        iconColor: safeIconColor(wallet.iconColor),
+        iconText: wallet.iconText || getWalletInitials(wallet.name),
+        iconImage: wallet.iconImage || ''
+      };
       const overlay = document.getElementById('overlayContainer');
       overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
         <div onclick="closeOverlay()" class="flex-1"></div>
-        <div class="glass-strong border-t rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up">
+        <div class="glass-strong border-t rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up max-h-[92%] overflow-y-auto phone-scroll">
+          <div class="mx-auto w-10 h-1 rounded-full bg-slate-400/40"></div>
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">${wallet.badge} Ubah Dompet</h2>
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Ubah Dompet</h2>
             <button onclick="closeOverlay()" aria-label="Tutup" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
+
+          <div class="rounded-2xl bg-white/40 dark:bg-white/5 border border-white/60 dark:border-white/10 p-3 space-y-3">
+            <div class="flex items-center gap-3">
+              <div id="walletIconPreview"></div>
+              <div class="flex-1 min-w-0">
+                <p class="text-[10px] font-bold text-slate-500 mb-1">Ikon Dompet</p>
+                <div id="walletIconTypeTabs" class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900/5 dark:bg-white/5"></div>
+              </div>
+            </div>
+            <div id="walletIconPanel"></div>
+          </div>
+
           <div>
             <label for="adjustNameInput" class="block text-[10px] font-bold text-slate-500 mb-1">Nama Dompet</label>
-            <input id="adjustNameInput" type="text" value="${escapeHtml(wallet.name)}" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
+            <input id="adjustNameInput" type="text" value="${escapeHtml(wallet.name)}" oninput="refreshWalletIconPreview()" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="adjustBalanceInput" class="block text-[10px] font-bold text-slate-500 mb-1">Koreksi Saldo (Rp)</label>
@@ -3846,6 +4008,92 @@
           </div>
         </div>
       `;
+      refreshWalletIconEditor();
+    }
+
+    function refreshWalletIconPreview() {
+      const box = document.getElementById('walletIconPreview');
+      if (!box || !walletIconDraft) return;
+      const name = document.getElementById('adjustNameInput')?.value || '';
+      box.innerHTML = renderWalletIcon({ ...walletIconDraft, name }, 'w-14 h-14', 'text-sm');
+    }
+
+    function refreshWalletIconEditor() {
+      if (!walletIconDraft) return;
+      const t = walletIconDraft.iconType;
+      const tabs = [['emoji', 'Emoji'], ['text', 'Inisial'], ['image', 'Gambar']];
+      document.getElementById('walletIconTypeTabs').innerHTML = tabs
+        .map(([id, label]) => `<button type="button" onclick="setWalletIconType('${id}')" class="py-1.5 rounded-lg text-[10px] font-bold transition ${t === id ? 'bg-blue-600 text-white shadow' : 'text-slate-600 dark:text-slate-300'}">${label}</button>`)
+        .join('');
+
+      let panel = '';
+      if (t === 'emoji') {
+        panel = `<div class="grid grid-cols-6 gap-1.5">${WALLET_EMOJI_CHOICES.map((em) => `<button type="button" onclick="setWalletIconField('badge', '${em}')" class="h-9 rounded-lg bg-white/60 dark:bg-white/5 text-base flex items-center justify-center ${walletIconDraft.badge === em ? 'ring-2 ring-blue-600' : ''}">${em}</button>`).join('')}</div>`;
+      } else if (t === 'text') {
+        panel = `
+          <div class="space-y-2">
+            <input type="text" maxlength="4" value="${escapeHtml(walletIconDraft.iconText)}" oninput="walletIconDraft.iconText = this.value.toUpperCase(); refreshWalletIconPreview()" placeholder="Maks. 4 huruf, mis. BCA" class="glass-input border w-full rounded-xl px-3 py-2 text-xs font-bold uppercase text-slate-900 dark:text-white" />
+            <div class="grid grid-cols-6 gap-1.5">
+              ${WALLET_ICON_COLORS.map((c) => `<button type="button" aria-label="Warna ${c}" onclick="setWalletIconField('iconColor', '${c}')" class="h-8 rounded-lg ${walletIconDraft.iconColor === c ? 'ring-2 ring-offset-2 ring-blue-600 dark:ring-offset-slate-900' : ''}" style="background:${c}"></button>`).join('')}
+            </div>
+          </div>`;
+      } else {
+        panel = `
+          <div class="space-y-2">
+            <label class="block w-full cursor-pointer rounded-xl border-2 border-dashed border-blue-300/70 dark:border-white/15 bg-white/40 dark:bg-white/5 p-3 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+              🖼️ ${walletIconDraft.iconImage ? 'Ganti Gambar' : 'Pilih Gambar Logo dari Galeri'}
+              <input type="file" accept="image/*" onchange="handleWalletIconUpload(event)" class="hidden" />
+            </label>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 text-center">Pakai screenshot logo bank / e-wallet kamu. Gambar otomatis dikecilkan.</p>
+          </div>`;
+      }
+      document.getElementById('walletIconPanel').innerHTML = panel;
+      refreshWalletIconPreview();
+    }
+
+    function setWalletIconType(type) {
+      walletIconDraft.iconType = type;
+      refreshWalletIconEditor();
+    }
+
+    function setWalletIconField(field, value) {
+      walletIconDraft[field] = value;
+      refreshWalletIconEditor();
+    }
+
+    function handleWalletIconUpload(event) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('File harus berupa gambar', '⚠️');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          // Kecilkan ke 96x96 (logo utuh, latar putih) supaya ringan disimpan di cloud
+          const size = 96;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, size, size);
+          const scale = Math.min(size / img.width, size / img.height) * 0.9;
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          let url = canvas.toDataURL('image/webp', 0.85);
+          if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', 0.85);
+          walletIconDraft.iconImage = url;
+          walletIconDraft.iconType = 'image';
+          refreshWalletIconEditor();
+        };
+        img.onerror = () => showToast('Gambar tidak bisa dibaca', '⚠️');
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
     }
 
     function submitAdjustWallet(walletId) {
@@ -3856,8 +4104,24 @@
         showToast('Nama dompet wajib diisi', '⚠️');
         return;
       }
+      if (state.wallets.some((w) => w.id !== walletId && w.name.toLowerCase() === name.toLowerCase())) {
+        showToast('Nama dompet sudah dipakai', '⚠️');
+        return;
+      }
       wallet.name = name;
       wallet.balance = parseFormattedNumber(document.getElementById('adjustBalanceInput').value);
+      if (walletIconDraft) {
+        if (walletIconDraft.iconType === 'image' && !walletIconDraft.iconImage) {
+          showToast('Pilih gambar dulu atau gunakan Emoji / Inisial', '⚠️');
+          return;
+        }
+        wallet.iconType = walletIconDraft.iconType;
+        wallet.badge = walletIconDraft.badge || wallet.badge;
+        wallet.iconColor = safeIconColor(walletIconDraft.iconColor);
+        wallet.iconText = String(walletIconDraft.iconText || '').trim().slice(0, 4) || getWalletInitials(name);
+        wallet.iconImage = walletIconDraft.iconType === 'image' ? walletIconDraft.iconImage : '';
+        walletIconDraft = null;
+      }
       persistUserState();
       closeOverlay();
       render();
@@ -3894,6 +4158,7 @@
     }
 
     // Render UI segera tanpa menunggu koneksi SDK Firebase
+    bootFromLocalSession();
     setThemeMode(state.themeMode, true);
 
     // Muat Firebase SDK secara asinkron (Non-blocking)
@@ -3913,6 +4178,7 @@
 
         authMod.onAuthStateChanged(auth, async (user) => {
           if (user) {
+            rememberSession(user.uid);
             await loadAndSubscribeUserDatabase(user);
             let pinReset = false;
             try {
@@ -3923,16 +4189,25 @@
               state.userProfile.pinEnabled = false;
               persistUserState();
               showToast('Kunci PIN dinonaktifkan. Atur PIN baru di Kelola Akun.', '🔑');
-            } else if (state.userProfile.pinEnabled) {
+            } else if (state.userProfile.pinEnabled && !sessionUnlocked) {
               state.isAppLocked = true;
             }
             setThemeMode(state.themeMode, true);
             render();
             maybeShowDailyReminder();
+            maybeSuggestPinSetup();
           } else {
+            const hadSession = !!currentUid;
+            if (unsubscribeUserDoc) {
+              unsubscribeUserDoc();
+              unsubscribeUserDoc = null;
+            }
+            forgetSession();
             currentUid = null;
+            sessionUnlocked = false;
             state = getDefaultSeedData();
             render();
+            if (hadSession) showToast('Sesi login berakhir, silakan masuk lagi', 'ℹ️');
           }
         });
       } catch (err) {
