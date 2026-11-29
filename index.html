@@ -1158,6 +1158,13 @@
       return { given, received };
     }
 
+    // Tanggal catatan terbaru per kontak (untuk urutan daftar). Kontak baru tanpa catatan pakai waktu dibuat.
+    function getContactLastActivity(contact) {
+      const dates = (contact.entries || []).map(getEntryDate).filter(Boolean);
+      if (dates.length) return dates.sort().pop();
+      return String(contact.createdAt || '');
+    }
+
     function getContactNetBalance(contact) {
       return (contact.entries || []).reduce((acc, entry) => {
         return acc + (LEDGER_SIGN[entry.kind] || 0) * (Number(entry.amount) || 0);
@@ -1496,8 +1503,9 @@
       const userFirstName = (state.userProfile?.name || 'Pengguna').trim().split(/\s+/)[0];
       const recentTx = state.transactions.slice(0, 5);
       const topContacts = state.contacts
-        .map((c) => ({ ...c, net: getContactNetBalance(c) }))
+        .map((c) => ({ ...c, net: getContactNetBalance(c), lastAt: getContactLastActivity(c) }))
         .filter((c) => c.net !== 0)
+        .sort((a, b) => b.lastAt.localeCompare(a.lastAt))
         .slice(0, 3);
 
       return `
@@ -1559,7 +1567,7 @@
 
           <div>
             <div class="flex items-center justify-between mb-2">
-              <h2 class="text-xs font-bold text-slate-800 dark:text-slate-200">Buku Besar Utang Piutang</h2>
+              <h2 class="text-xs font-bold text-slate-800 dark:text-slate-200">Catatan Utang-Piutang</h2>
               <button onclick="switchTab('debts')" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Lihat Semua</button>
             </div>
             ${
@@ -1831,7 +1839,7 @@
           <div class="rounded-2xl bg-white/50 dark:bg-white/5 border border-white/60 dark:border-white/10 divide-y divide-slate-200/60 dark:divide-white/5">
             ${rows.map(([k, v]) => `<div class="flex justify-between gap-3 px-3 py-2 text-xs"><span class="text-slate-500 dark:text-slate-400 shrink-0">${k}</span><span class="font-semibold text-slate-900 dark:text-white text-right break-words min-w-0">${escapeHtml(v)}</span></div>`).join('')}
           </div>
-          ${contact ? `<button onclick="openContactProfile('${contact.id}')" class="w-full py-2 rounded-xl bg-blue-600/10 text-blue-700 dark:text-blue-300 text-xs font-bold">📒 Lihat Buku Besar ${escapeHtml(contact.name)}</button>` : ''}
+          ${contact ? `<button onclick="openContactProfile('${contact.id}')" class="w-full py-2 rounded-xl bg-blue-600/10 text-blue-700 dark:text-blue-300 text-xs font-bold">📒 Lihat Catatan Utang-Piutang ${escapeHtml(contact.name)}</button>` : ''}
           <div class="grid grid-cols-2 gap-2">
             <button onclick="confirmDeleteTransaction('${tx.id}')" class="py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold border border-rose-500/20">🗑️ Hapus</button>
             <button onclick="openInputSheet('${tx.type}', null, '${tx.id}')" class="py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/25">✎ Edit</button>
@@ -1929,7 +1937,7 @@
           <div class="flex items-center justify-between pt-1">
             <div>
               <h1 class="text-base font-extrabold text-slate-900 dark:text-white">Mutasi Per Bulan</h1>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Arus kas & sinkronisasi buku besar</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Arus kas & catatan utang-piutang</p>
             </div>
             <div class="flex items-center gap-1.5">
               <button
@@ -2011,7 +2019,8 @@
       ];
 
       const enriched = state.contacts
-        .map((c) => ({ ...c, net: getContactNetBalance(c) }))
+        .map((c) => ({ ...c, net: getContactNetBalance(c), lastAt: getContactLastActivity(c) }))
+        .sort((a, b) => b.lastAt.localeCompare(a.lastAt))
         .filter((c) => {
           const matchSearch =
             !state.contactSearch ||
@@ -2021,7 +2030,8 @@
           if (state.contactFilter === 'piutang') return c.net > 0;
           if (state.contactFilter === 'utang') return c.net < 0;
           if (state.contactFilter === 'lunas') return c.net === 0;
-          return true;
+          // "Semua" = yang masih aktif saja; yang lunas / Rp 0 diarsipkan di tab Lunas
+          return c.net !== 0;
         });
 
       return `
@@ -2029,7 +2039,7 @@
           <div class="flex items-center justify-between pt-1">
             <div>
               <h1 class="text-base font-extrabold text-slate-900 dark:text-white">Utang Piutang</h1>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Buku besar dikelompokkan per orang</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Catatan utang-piutang per orang</p>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="openAddContactModal()" class="wf-btn-primary px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-sm transition">+ Kontak</button>
@@ -2118,7 +2128,7 @@
                           <div class="flex items-center gap-2 shrink-0">
                             <div onclick="openContactProfile('${c.id}')" class="text-right cursor-pointer">
                               <p class="text-xs font-extrabold ${amountColor}">${formatRupiah(c.net)}</p>
-                              <p class="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">Buku Besar →</p>
+                              <p class="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">Catatan →</p>
                             </div>
                             <button onclick="openEditContactModal('${c.id}')" class="w-8 h-8 rounded-xl bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs">✎</button>
                           </div>
@@ -2127,7 +2137,8 @@
                     })
                     .join('')
                 : `<div class="wf-card glass rounded-2xl p-6 text-center border border-slate-200 dark:border-slate-800 space-y-2">
-                    <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Belum ada kontak utang piutang</p>
+                    <p class="text-xs font-bold text-slate-700 dark:text-slate-200">${state.contactFilter === 'lunas' ? 'Belum ada kontak yang lunas' : state.contacts.length ? 'Tidak ada utang/piutang aktif' : 'Belum ada kontak utang piutang'}</p>
+                    ${state.contactFilter !== 'lunas' && state.contacts.some((c) => getContactNetBalance(c) === 0) ? `<p class="text-[11px] text-slate-500">Kontak yang sudah lunas ada di tab <button onclick="state.contactFilter='lunas'; render()" class="font-bold text-blue-700 dark:text-blue-300 underline">Lunas</button></p>` : ''}
                     <button onclick="openAddContactModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Tambah Kontak Pertama</button>
                   </div>`
             }
@@ -2767,10 +2778,11 @@
             <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
           <p class="text-xs text-slate-500">Nama file: <strong class="font-mono">${escapeHtml(fileName)}</strong></p>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Jendela cetak akan terbuka. Pilih <strong>Simpan sebagai PDF</strong> sebagai printer.</p>
-          <button onclick="confirmPdfDownload()" class="w-full py-3 rounded-2xl bg-rose-600 text-white font-bold text-xs">⬇️ Unduh ${escapeHtml(fileName)}</button>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">PDF langsung jadi file. Ketuk <strong>Bagikan</strong> untuk kirim ke WhatsApp atau simpan ke File.</p>
+          ${renderPdfActionArea()}
         </div>
       `;
+      preparePdf({ kind: 'monthly' }, fileName);
     }
 
     function renderBackupScreen() {
@@ -3547,7 +3559,7 @@
       if (!contact) return;
       openConfirmSheet({
         title: `Hapus kontak ${escapeHtml(contact.name)}?`,
-        message: `${contact.entries.length} catatan buku besar & transaksinya ikut dihapus, dan saldo dompet terkait dikembalikan.`,
+        message: `${contact.entries.length} catatan utang-piutang & transaksinya ikut dihapus, dan saldo dompet terkait dikembalikan.`,
         confirmLabel: 'Hapus Kontak',
         danger: true,
         onConfirm: () => {
@@ -3935,7 +3947,7 @@
       closeOverlay();
       if (t === 'debt' && !editing) openContactProfile(contact.id);
       else render();
-      showToast(editing ? 'Transaksi diperbarui' : t === 'debt' ? 'Dicatat ke buku besar' : 'Transaksi tersimpan', '✓');
+      showToast(editing ? 'Transaksi diperbarui' : t === 'debt' ? 'Dicatat ke catatan utang-piutang' : 'Transaksi tersimpan', '✓');
     }
 
     function openSettleModal(contactId) {
@@ -4128,7 +4140,7 @@
       const contact = state.contacts.find((c) => c.id === contactId);
       if (!contact) return;
       const todayStr = new Date().toISOString().slice(0, 10);
-      state.pendingPdfFileName = `${contact.name.replace(/\s+/g, '')}_${todayStr}.pdf`;
+      state.pendingPdfFileName = `${contact.name.replace(/[^A-Za-z0-9]+/g, '_')}_${todayStr}.pdf`;
       state.pendingPdfJob = { kind: 'contact', contactId: contact.id };
       const overlay = document.getElementById('overlayContainer');
       overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
@@ -4139,15 +4151,300 @@
             <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
           <p class="text-xs font-mono">${escapeHtml(state.pendingPdfFileName)}</p>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Jendela cetak akan terbuka. Pilih <strong>Simpan sebagai PDF</strong> sebagai printer.</p>
-          <button onclick="confirmPdfDownload()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">⬇️ Unduh PDF</button>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">PDF langsung jadi file. Ketuk <strong>Bagikan</strong> untuk kirim ke WhatsApp atau simpan ke File.</p>
+          ${renderPdfActionArea()}
+        </div>
+      `;
+      preparePdf({ kind: 'contact', contactId: contact.id }, state.pendingPdfFileName);
+    }
+
+    /* =========================================================================
+       PDF: dibuat langsung jadi file (jsPDF), lalu Bagikan / Unduh.
+       Cara lama (jendela cetak) sering tidak muncul di iPhone / aplikasi PWA,
+       jadi hanya dipakai sebagai cadangan kalau library gagal dimuat.
+       ========================================================================= */
+    const JSPDF_URL = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
+    const JSPDF_AUTOTABLE_URL = 'https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js';
+    let jsPdfLoader = null;
+    let pdfJobSeq = 0;
+    let pendingPdf = null; // { seq, status: 'loading'|'ready'|'failed', blob, fileName, job }
+
+    function loadScriptOnce(src) {
+      return new Promise((resolve, reject) => {
+        const existing = document.querySelector(`script[data-src="${src}"]`);
+        if (existing && existing.dataset.loaded === '1') return resolve();
+        const el = existing || document.createElement('script');
+        el.addEventListener('load', () => { el.dataset.loaded = '1'; resolve(); });
+        el.addEventListener('error', () => { el.remove(); reject(new Error('Gagal memuat ' + src)); });
+        if (!existing) {
+          el.src = src;
+          el.dataset.src = src;
+          document.head.appendChild(el);
+        }
+      });
+    }
+
+    async function ensureJsPdf() {
+      if (window.jspdf?.jsPDF?.API?.autoTable) return window.jspdf.jsPDF;
+      if (!jsPdfLoader) {
+        jsPdfLoader = (async () => {
+          await loadScriptOnce(JSPDF_URL);
+          await loadScriptOnce(JSPDF_AUTOTABLE_URL);
+        })().catch((e) => {
+          jsPdfLoader = null;
+          throw e;
+        });
+      }
+      await jsPdfLoader;
+      if (!window.jspdf?.jsPDF?.API?.autoTable) throw new Error('jsPDF tidak tersedia');
+      return window.jspdf.jsPDF;
+    }
+
+    // Font bawaan PDF hanya mendukung huruf Latin dasar → buang emoji & ganti simbol khusus
+    function pdfText(str) {
+      return String(str ?? '')
+        .replace(/[−–—]/g, '-')
+        .replace(/[›→]/g, '>')
+        .replace(/[•·]/g, '-')
+        .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
+        .trim();
+    }
+
+    function getLogoPngDataUrl() {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 128;
+            c.getContext('2d').drawImage(img, 0, 0, 128, 128);
+            resolve(c.toDataURL('image/png'));
+          } catch (e) {
+            resolve('');
+          }
+        };
+        img.onerror = () => resolve('');
+        img.src = getKasKuLogoSrc();
+      });
+    }
+
+    function buildContactPdfSpec(contact) {
+      const ledger = getLedgerWithRunningBalance(contact);
+      const net = getContactNetBalance(contact);
+      const { given, received } = getContactBreakdown(contact);
+      const me = state.userProfile.name || 'Saya';
+      const saldoLabel = (n) => `${formatRupiah(n)} ${n > 0 ? '(piutang)' : n < 0 ? '(utang)' : '(lunas)'}`;
+      return {
+        title: `Catatan Utang-Piutang - ${contact.name}`,
+        summary: [
+          ['Nama', contact.name],
+          ['Total diberikan', formatRupiah(given)],
+          ['Total diterima', formatRupiah(received)],
+          ['Saldo akhir', saldoLabel(net)]
+        ],
+        head: ['Tanggal', 'Keterangan', 'Diberikan', 'Diterima', 'Saldo'],
+        body: ledger.map((e) => [
+          getEntryDate(e),
+          `${e.note}${e.method && e.method !== 'Tunai / Manual' ? ` - ${e.method}` : ''}`,
+          e.delta > 0 ? formatRupiah(e.amount) : '',
+          e.delta < 0 ? formatRupiah(e.amount) : '',
+          saldoLabel(e.runningBalance)
+        ]),
+        columnStyles: { 0: { cellWidth: 82 }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right', cellWidth: 110 } },
+        notes: [
+          {
+            bold: true,
+            text: net === 0 ? 'Sudah lunas.' : net > 0 ? `${contact.name} masih perlu bayar ke ${me}: ${formatRupiah(net)}.` : `${me} masih perlu bayar ke ${contact.name}: ${formatRupiah(net)}.`
+          },
+          { text: `Diberikan = uang dari ${me} ke ${contact.name}. Diterima = uang dari ${contact.name} ke ${me}.` }
+        ]
+      };
+    }
+
+    function buildMonthlyPdfSpec() {
+      const rows = getFilteredMonthlyReportRows();
+      const monthTx = state.transactions.filter((t) => String(t.timestamp || '').startsWith(state.selectedMonth));
+      const income = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const expense = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const typeName = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer', debt: 'Utang/Piutang' };
+      return {
+        title: `Laporan Bulanan - ${formatMonthYearLabel(state.selectedMonth)}`,
+        summary: [
+          ['Pemasukan', formatRupiah(income)],
+          ['Pengeluaran', formatRupiah(expense)],
+          ['Selisih', formatRupiahSigned(income - expense)],
+          ['Jumlah transaksi', String(rows.length)]
+        ],
+        head: ['Waktu', 'Tipe', 'Judul', 'Catatan', 'Dompet', 'Nominal'],
+        body: rows.map((r) => [r.timestamp, typeName[r.type] || r.type, getTxDisplayTitle(r), r.note || '-', getTxWalletLabel(r), formatRupiah(r.amount)]),
+        columnStyles: { 0: { cellWidth: 70 }, 5: { halign: 'right' } },
+        notes: []
+      };
+    }
+
+    async function generatePdfBlob(spec) {
+      const JsPDF = await ensureJsPdf();
+      const doc = new JsPDF({ unit: 'pt', format: 'a4' });
+      const W = doc.internal.pageSize.getWidth();
+      const H = doc.internal.pageSize.getHeight();
+      const M = 40;
+
+      const logo = await getLogoPngDataUrl();
+      if (logo) doc.addImage(logo, 'PNG', M, 30, 38, 38);
+      const tx = logo ? M + 48 : M;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(20);
+      doc.setTextColor(0, 40, 101);
+      doc.text('Kas', tx, 54);
+      doc.setTextColor(252, 160, 19);
+      doc.text('Ku', tx + doc.getTextWidth('Kas'), 54);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Semua Keuangan, Satu Tempat.', tx, 67);
+      doc.setDrawColor(252, 160, 19);
+      doc.setLineWidth(2);
+      doc.line(M, 80, W - M, 80);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.setTextColor(0, 32, 115);
+      doc.text(pdfText(spec.title), M, 104);
+
+      doc.autoTable({
+        startY: 112,
+        theme: 'plain',
+        body: spec.summary.map(([k, v]) => [pdfText(k), pdfText(v)]),
+        styles: { fontSize: 10, cellPadding: 3, textColor: [15, 23, 42] },
+        columnStyles: { 0: { textColor: [100, 116, 139], cellWidth: 110 }, 1: { fontStyle: 'bold' } },
+        margin: { left: M, right: M }
+      });
+
+      doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 12,
+        head: [spec.head.map(pdfText)],
+        body: spec.body.length ? spec.body.map((row) => row.map(pdfText)) : [[{ content: 'Belum ada data', colSpan: spec.head.length }]],
+        headStyles: { fillColor: [5, 85, 172], textColor: 255, fontStyle: 'bold' },
+        styles: { fontSize: 9, cellPadding: 5, textColor: [15, 23, 42], overflow: 'linebreak' },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: spec.columnStyles || {},
+        margin: { left: M, right: M, bottom: 50 }
+      });
+
+      let y = doc.lastAutoTable.finalY + 20;
+      spec.notes.forEach((note) => {
+        doc.setFont('helvetica', note.bold ? 'bold' : 'normal');
+        doc.setFontSize(note.bold ? 11 : 9);
+        doc.setTextColor(note.bold ? 15 : 100, note.bold ? 23 : 116, note.bold ? 42 : 139);
+        const lines = doc.splitTextToSize(pdfText(note.text), W - M * 2);
+        if (y + lines.length * 13 > H - 50) {
+          doc.addPage();
+          y = 50;
+        }
+        doc.text(lines, M, y);
+        y += lines.length * 13 + 4;
+      });
+
+      const pages = doc.getNumberOfPages();
+      const footer = pdfText(`Dicetak dari KasKu ${APP_VERSION} - ${getCurrentTimestampStr()} - ${state.userProfile.name || ''}`);
+      for (let i = 1; i <= pages; i++) {
+        doc.setPage(i);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(148, 163, 184);
+        doc.text(footer, M, H - 24);
+        doc.text(`${i}/${pages}`, W - M, H - 24, { align: 'right' });
+      }
+      return doc.output('blob');
+    }
+
+    // Mulai buat PDF begitu lembar ekspor dibuka, supaya tombol Bagikan bisa langsung dipakai
+    function preparePdf(job, fileName) {
+      const seq = ++pdfJobSeq;
+      pendingPdf = { seq, status: 'loading', blob: null, fileName, job };
+      updatePdfActionUI();
+      let spec;
+      if (job.kind === 'contact') {
+        const contact = state.contacts.find((c) => c.id === job.contactId);
+        if (!contact) return;
+        spec = buildContactPdfSpec(contact);
+      } else {
+        spec = buildMonthlyPdfSpec();
+      }
+      generatePdfBlob(spec)
+        .then((blob) => {
+          if (pendingPdf?.seq !== seq) return;
+          pendingPdf.blob = blob;
+          pendingPdf.status = 'ready';
+          updatePdfActionUI();
+        })
+        .catch((err) => {
+          console.error('[KasKu] PDF gagal dibuat:', err);
+          if (pendingPdf?.seq !== seq) return;
+          pendingPdf.status = 'failed';
+          updatePdfActionUI();
+        });
+    }
+
+    function renderPdfActionArea() {
+      return `
+        <div id="pdfActionArea" class="space-y-2">
+          <button id="pdfShareBtn" onclick="sharePendingPdf()" class="w-full py-3 rounded-2xl bg-blue-600 text-white font-bold text-xs shadow-md shadow-blue-600/25 disabled:opacity-60">⏳ Menyiapkan PDF…</button>
+          <button id="pdfDownloadBtn" onclick="downloadPendingPdf()" class="w-full py-2 rounded-xl bg-slate-900/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-bold text-[11px] disabled:opacity-50">⬇️ Unduh saja</button>
         </div>
       `;
     }
 
-    function confirmPdfDownload() {
-      const fileName = state.pendingPdfFileName || 'Laporan_KasKu.pdf';
-      const job = state.pendingPdfJob || { kind: 'monthly' };
+    function updatePdfActionUI() {
+      const shareBtn = document.getElementById('pdfShareBtn');
+      const dlBtn = document.getElementById('pdfDownloadBtn');
+      if (!shareBtn || !pendingPdf) return;
+      const st = pendingPdf.status;
+      shareBtn.disabled = st === 'loading';
+      if (dlBtn) {
+        dlBtn.disabled = st !== 'ready';
+        dlBtn.classList.toggle('hidden', st === 'failed');
+      }
+      shareBtn.textContent =
+        st === 'loading' ? '⏳ Menyiapkan PDF…' : st === 'ready' ? '📤 Bagikan / Simpan PDF' : '🖨️ Buka Jendela Cetak (cadangan)';
+    }
+
+    async function sharePendingPdf() {
+      if (!pendingPdf) return;
+      if (pendingPdf.status === 'failed') {
+        printPendingFallback();
+        return;
+      }
+      if (pendingPdf.status !== 'ready') return;
+      const { blob, fileName } = pendingPdf;
+      let file = null;
+      try {
+        file = new File([blob], fileName, { type: 'application/pdf' });
+      } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: fileName.replace(/\.pdf$/i, '') });
+          closeOverlay();
+          return;
+        } catch (e) {
+          if (e?.name === 'AbortError') return;
+        }
+      }
+      downloadPendingPdf();
+    }
+
+    function downloadPendingPdf() {
+      if (!pendingPdf || pendingPdf.status !== 'ready') return;
+      triggerBlobDownload(pendingPdf.blob, 'application/pdf', pendingPdf.fileName);
+      closeOverlay();
+      showToast(`${pendingPdf.fileName} diunduh`, '📄');
+    }
+
+    // Cadangan kalau library PDF tidak bisa dimuat (mis. offline)
+    function printPendingFallback() {
+      const job = pendingPdf?.job || { kind: 'monthly' };
+      const fileName = pendingPdf?.fileName || 'Laporan_KasKu.pdf';
       closeOverlay();
       let html = '';
       if (job.kind === 'contact') {
@@ -4159,6 +4456,10 @@
       }
       printHtmlReport(html, fileName.replace(/\.pdf$/i, ''));
       showToast('Pilih "Simpan sebagai PDF" di jendela cetak', '📄');
+    }
+
+    function confirmPdfDownload() {
+      sharePendingPdf();
     }
 
     function reportShell(title, subtitle, bodyHtml) {
@@ -4189,9 +4490,9 @@
         .map((e, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(getEntryDate(e))}</td><td>${escapeHtml(e.note)}${e.method && e.method !== 'Tunai / Manual' ? ` · ${escapeHtml(e.method)}` : ''}</td><td class="r">${e.delta > 0 ? formatRupiah(e.amount) : ''}</td><td class="r">${e.delta < 0 ? formatRupiah(e.amount) : ''}</td><td class="r">${formatRupiah(e.runningBalance)} ${e.runningBalance > 0 ? '(piutang)' : e.runningBalance < 0 ? '(utang)' : '(lunas)'}</td></tr>`)
         .join('');
       return reportShell(
-        `Buku Besar — ${contact.name}`,
-        `${escapeHtml(contact.phone || '-')} • ${escapeHtml(contact.note || 'Kontak')}`,
-        `<div class="cards"><div class="card"><small>Status</small><b>${status}</b></div><div class="card"><small>Saldo Bersih</small><b>${formatRupiah(net)}</b></div><div class="card"><small>Jumlah Catatan</small><b>${contact.entries.length}</b></div></div>
+        `Catatan Utang-Piutang — ${contact.name}`,
+        '',
+        `<div class="cards"><div class="card"><small>Total diberikan</small><b>${formatRupiah(getContactBreakdown(contact).given)}</b></div><div class="card"><small>Total diterima</small><b>${formatRupiah(getContactBreakdown(contact).received)}</b></div><div class="card"><small>Saldo akhir</small><b>${formatRupiah(net)} (${net === 0 ? 'lunas' : net > 0 ? 'piutang' : 'utang'})</b></div></div>
          <table><thead><tr><th>No</th><th>Tanggal</th><th>Keterangan</th><th class="r">Diberikan</th><th class="r">Diterima</th><th class="r">Saldo</th></tr></thead>
          <tbody>${rows || '<tr><td colspan="7">Belum ada catatan</td></tr>'}</tbody></table>
          <p style="margin-top:10px;font-weight:700">${net === 0 ? 'Sudah lunas.' : net > 0 ? `${escapeHtml(contact.name)} masih perlu bayar ke ${escapeHtml(state.userProfile.name)}: ${formatRupiah(net)}.` : `${escapeHtml(state.userProfile.name)} masih perlu bayar ke ${escapeHtml(contact.name)}: ${formatRupiah(net)}.`}</p>
@@ -4271,6 +4572,7 @@
         name,
         phone: (document.getElementById('newContactPhone').value || '').trim(),
         note: (document.getElementById('newContactNote').value || '').trim() || 'Kontak',
+        createdAt: getCurrentTimestampStr(),
         slug: id,
         entries: []
       });
