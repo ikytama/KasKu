@@ -444,6 +444,79 @@
       return String(ts);
     }
 
+    /* ---- Preferensi tampilan per perangkat ---- */
+    function readLocalPref(key, fallback) {
+      try {
+        const v = localStorage.getItem(key);
+        return v === null ? fallback : JSON.parse(v);
+      } catch (e) {
+        return fallback;
+      }
+    }
+    function writeLocalPref(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {}
+    }
+
+    // Sembunyikan saldo (mata 👁️ di kartu biru)
+    let hideBalance = readLocalPref('kasku_hide_balance', false) === true;
+    function sens(formatted) {
+      return hideBalance ? 'Rp ••••••' : formatted;
+    }
+    function toggleHideBalance() {
+      hideBalance = !hideBalance;
+      writeLocalPref('kasku_hide_balance', hideBalance);
+      render();
+    }
+    function renderBalanceEye() {
+      return `<button type="button" onclick="toggleHideBalance()" aria-label="${hideBalance ? 'Tampilkan saldo' : 'Sembunyikan saldo'}" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition">${hideBalance ? '🙈' : '👁️'}</button>`;
+    }
+
+    // Kantong yang sedang dibuka (default tertutup)
+    let expandedWallets = new Set(readLocalPref('kasku_expanded_wallets', []));
+    function toggleWalletPockets(walletId) {
+      if (expandedWallets.has(walletId)) expandedWallets.delete(walletId);
+      else expandedWallets.add(walletId);
+      writeLocalPref('kasku_expanded_wallets', [...expandedWallets]);
+      render();
+    }
+
+    // Ambil 1 emoji/karakter dari keyboard (emoji gabungan seperti 👨‍👩‍👧 tetap utuh)
+    function pickIconChar(str) {
+      const s = String(str || '').trim();
+      if (!s) return '';
+      let g = '';
+      try {
+        if (window.Intl && Intl.Segmenter) {
+          for (const part of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)) {
+            g = part.segment;
+            break;
+          }
+        }
+      } catch (e) {}
+      if (!g) g = Array.from(s)[0] || '';
+      return /[<>"'&`\\]/.test(g) ? '' : g;
+    }
+
+    function renderCustomEmojiInput(onPick) {
+      return `
+        <div class="flex items-center gap-2 mt-2">
+          <input type="text" inputmode="text" autocomplete="off" enterkeyhint="done" placeholder="😀 Ketuk lalu pilih emoji dari keyboard"
+            oninput="(function(el){const g=pickIconChar(el.value); if(g){${onPick}(g); el.value='';}})(this)"
+            class="glass-input border flex-1 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white" />
+        </div>
+        <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Bisa pakai emoji apa saja dari keyboard HP (ganti ke papan emoji 😀).</p>`;
+    }
+    function pickWalletEmoji(g) {
+      walletIconDraft.badge = g;
+      walletIconDraft.iconType = 'emoji';
+      refreshWalletIconEditor();
+    }
+    function pickCategoryEmoji(g) {
+      setCategoryDraft('icon', g);
+    }
+
     const LAST_SESSION_KEY = 'kasku_last_uid';
     let sessionUnlocked = false;
     let hiddenSince = 0;
@@ -1266,7 +1339,7 @@
       if (includeNone) {
         html += `<option value="none" ${selected === 'none' ? 'selected' : ''}>Tanpa Mutasi Dompet (Catatan Saja)</option>`;
       }
-      const opt = (w, prefix) => `<option value="${w.id}" ${w.id === selected ? 'selected' : ''}>${prefix}${escapeHtml(w.name)} (${formatRupiahSigned(w.balance)})</option>`;
+      const opt = (w, prefix) => `<option value="${w.id}" ${w.id === selected ? 'selected' : ''}>${prefix}${escapeHtml(w.name)} (${sens(formatRupiahSigned(w.balance))})</option>`;
       getTopLevelWallets().forEach((w) => {
         html += opt(w, `${w.badge || '💳'} `);
         getWalletPockets(w.id).forEach((p) => {
@@ -1521,14 +1594,14 @@
           <div class="wf-hero hero-glass relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4 shadow-lg shadow-blue-900/25 border border-blue-400/20">
             <div class="flex items-center justify-between">
               <span class="text-[11px] text-blue-100 font-medium">Total Kekayaan Bersih (Net Worth)</span>
-              <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 font-bold">KasKu</span>
+              ${renderBalanceEye()}
             </div>
-            <div class="text-2xl font-extrabold tracking-tight mt-1">${formatRupiahSigned(netWorth)}</div>
+            <div class="text-2xl font-extrabold tracking-tight mt-1">${sens(formatRupiahSigned(netWorth))}</div>
 
             <div class="mt-3 pt-3 border-t border-white/15 flex items-center justify-between text-xs">
               <div>
                 <p class="text-[10px] text-blue-100">Total Saldo Dompet (${getTopLevelWallets().length})</p>
-                <p class="font-bold text-white mt-0.5">${formatRupiahSigned(totalWallets)}</p>
+                <p class="font-bold text-white mt-0.5">${sens(formatRupiahSigned(totalWallets))}</p>
               </div>
               <button
                 onclick="switchTab('wallets')"
@@ -1548,7 +1621,7 @@
                 <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Piutang (Tagihan)</span>
                 <span class="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold">↗</span>
               </div>
-              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${formatRupiah(totalPiutang)}</p>
+              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${sens(formatRupiah(totalPiutang))}</p>
               <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Orang berutang ke kamu</p>
             </button>
 
@@ -1560,7 +1633,7 @@
                 <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Utang (Kewajiban)</span>
                 <span class="w-6 h-6 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xs font-bold">↙</span>
               </div>
-              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${formatRupiah(totalUtang)}</p>
+              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${sens(formatRupiah(totalUtang))}</p>
               <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Utangmu ke orang lain</p>
             </button>
           </div>
@@ -2050,11 +2123,11 @@
           <div class="grid grid-cols-2 gap-2">
             <div class="wf-card backdrop-blur-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 rounded-2xl p-2.5">
               <p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">Total Piutang</p>
-              <p class="text-sm font-extrabold text-emerald-900 dark:text-emerald-200 mt-0.5">${formatRupiah(totalPiutang)}</p>
+              <p class="text-sm font-extrabold text-emerald-900 dark:text-emerald-200 mt-0.5">${sens(formatRupiah(totalPiutang))}</p>
             </div>
             <div class="wf-card backdrop-blur-xl bg-rose-50/60 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 rounded-2xl p-2.5">
               <p class="text-[10px] font-bold text-rose-700 dark:text-rose-400">Total Utang</p>
-              <p class="text-sm font-extrabold text-rose-900 dark:text-rose-200 mt-0.5">${formatRupiah(totalUtang)}</p>
+              <p class="text-sm font-extrabold text-rose-900 dark:text-rose-200 mt-0.5">${sens(formatRupiah(totalUtang))}</p>
             </div>
           </div>
 
@@ -2287,7 +2360,7 @@
             <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(p.name)}</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <span class="text-[11px] font-bold ${p.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'}">${formatRupiahSigned(p.balance)}</span>
+            <span class="text-[11px] font-bold ${p.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'}">${sens(formatRupiahSigned(p.balance))}</span>
             ${reorder ? '' : `<button onclick="openAdjustWalletModal('${p.id}')" class="px-2 py-1 rounded-lg bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold">Ubah</button>`}
           </div>
         </div>`;
@@ -2307,22 +2380,31 @@
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
-                <span class="text-xs font-extrabold ${total < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${formatRupiahSigned(total)}</span>
+                <span class="text-xs font-extrabold ${total < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${sens(formatRupiahSigned(total))}</span>
                 ${reorder ? '' : `<button onclick="openAdjustWalletModal('${w.id}')" class="px-2 py-1 rounded-lg bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold">Ubah</button>`}
               </div>
             </div>
             ${
               pockets.length
+                ? `<button type="button" onclick="toggleWalletPockets('${w.id}')" aria-expanded="${expandedWallets.has(w.id)}" class="w-full flex items-center justify-between px-2 py-1.5 rounded-xl bg-slate-900/5 dark:bg-white/5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    <span class="flex items-center gap-1.5"><span class="inline-block transition-transform ${expandedWallets.has(w.id) ? 'rotate-90' : ''}">▸</span>👛 ${pockets.length} kantong</span>
+                    <span>${sens(formatRupiahSigned(total - (Number(w.balance) || 0)))}</span>
+                  </button>`
+                : ''
+            }
+            ${
+              pockets.length && expandedWallets.has(w.id)
                 ? `<div class="space-y-1.5 pl-3 border-l-2 border-blue-500/20 ml-4">
                     <div class="flex items-center justify-between px-2 text-[10px] text-slate-500 dark:text-slate-400">
-                      <span>Saldo utama</span><span class="font-bold">${formatRupiahSigned(w.balance)}</span>
+                      <span>Saldo utama</span><span class="font-bold">${sens(formatRupiahSigned(w.balance))}</span>
                     </div>
                     ${pockets.map(renderPocketRow).join('')}
+                    ${reorder ? '' : `<button onclick="openAddWalletModal('${w.id}')" class="ml-2 text-[10px] font-bold text-blue-700 dark:text-blue-300 hover:underline">+ Tambah Kantong</button>`}
                   </div>`
                 : ''
             }
             ${
-              w.group === 'Bank' && !reorder
+              w.group === 'Bank' && !reorder && !pockets.length
                 ? `<button onclick="openAddWalletModal('${w.id}')" class="ml-4 text-[10px] font-bold text-blue-700 dark:text-blue-300 hover:underline">+ Tambah Kantong</button>`
                 : ''
             }
@@ -2343,8 +2425,11 @@
           </div>
 
           <div class="wf-hero hero-glass relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4 shadow-md shadow-blue-900/25">
-            <p class="text-[11px] text-blue-100">Total Akumulasi Saldo Dompet</p>
-            <p class="text-2xl font-extrabold tracking-tight mt-1">${formatRupiahSigned(totalWallets)}</p>
+            <div class="flex items-center justify-between">
+              <p class="text-[11px] text-blue-100">Total Akumulasi Saldo Dompet</p>
+              ${renderBalanceEye()}
+            </div>
+            <p class="text-2xl font-extrabold tracking-tight mt-1">${sens(formatRupiahSigned(totalWallets))}</p>
             <div class="mt-3 flex gap-2">
               <button onclick="openInputSheet('transfer')" class="flex-1 bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold py-2 px-3 rounded-xl transition">⇄ Transfer Antar-Dompet</button>
             </div>
@@ -2364,7 +2449,7 @@
                 <div>
                   <div class="flex items-center justify-between mb-1.5 px-1">
                     <h2 class="text-xs font-bold text-slate-700 dark:text-slate-300">${grp} (${items.length})</h2>
-                    <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${formatRupiahSigned(grpTotal)}</span>
+                    <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${sens(formatRupiahSigned(grpTotal))}</span>
                   </div>
                   <div class="space-y-2">${items.map(renderWalletCard).join('')}</div>
                 </div>
@@ -3372,6 +3457,7 @@
             <div class="grid grid-cols-8 gap-1.5">
               ${EMOJI_CHOICES.map((em) => `<button type="button" onclick="setCategoryDraft('icon', '${em}')" class="cat-emoji-btn h-9 rounded-lg bg-slate-900/5 dark:bg-white/10 flex items-center justify-center text-sm" data-val="${em}">${em}</button>`).join('')}
             </div>
+            ${renderCustomEmojiInput('pickCategoryEmoji')}
           </div>
           <div>
             <p class="text-[10px] font-bold text-slate-500 mb-1">Warna</p>
@@ -4677,7 +4763,7 @@
                           .map(
                             (p) => `<button type="button" onclick="openAdjustWalletModal('${p.id}')" class="w-full flex items-center justify-between gap-2 p-2 rounded-xl bg-white/60 dark:bg-white/5 text-left">
                               <span class="flex items-center gap-2 min-w-0">${renderWalletIcon(p, 'w-7 h-7', 'text-[9px]')}<span class="text-[11px] font-semibold truncate">${escapeHtml(p.name)}</span></span>
-                              <span class="text-[11px] font-bold shrink-0">${formatRupiahSigned(p.balance)} ›</span>
+                              <span class="text-[11px] font-bold shrink-0">${sens(formatRupiahSigned(p.balance))} ›</span>
                             </button>`
                           )
                           .join('')
@@ -4724,7 +4810,8 @@
 
       let panel = '';
       if (t === 'emoji') {
-        panel = `<div class="grid grid-cols-6 gap-1.5">${WALLET_EMOJI_CHOICES.map((em) => `<button type="button" onclick="setWalletIconField('badge', '${em}')" class="h-9 rounded-lg bg-white/60 dark:bg-white/5 text-base flex items-center justify-center ${walletIconDraft.badge === em ? 'ring-2 ring-blue-600' : ''}">${em}</button>`).join('')}</div>`;
+        const isCustom = !WALLET_EMOJI_CHOICES.includes(walletIconDraft.badge);
+        panel = `<div class="grid grid-cols-6 gap-1.5">${WALLET_EMOJI_CHOICES.map((em) => `<button type="button" onclick="setWalletIconField('badge', '${em}')" class="h-9 rounded-lg bg-white/60 dark:bg-white/5 text-base flex items-center justify-center ${walletIconDraft.badge === em ? 'ring-2 ring-blue-600' : ''}">${em}</button>`).join('')}${isCustom ? `<span class="h-9 rounded-lg bg-white/60 dark:bg-white/5 text-base flex items-center justify-center ring-2 ring-blue-600">${escapeHtml(walletIconDraft.badge)}</span>` : ''}</div>${renderCustomEmojiInput('pickWalletEmoji')}`;
       } else if (t === 'text') {
         panel = `
           <div class="space-y-2">
