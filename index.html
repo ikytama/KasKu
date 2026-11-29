@@ -231,12 +231,13 @@
        KONFIGURASI FIREBASE PROJECT: kasku-app-860fb
        ------------------------------------------------------------------------- */
     const VERCEL_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyBc8vH07cM8B0x8wU5-2r0V9G_eM8P4x1A",
+      apiKey: "AIzaSyDjiismZci_FHpG7j-NLOKu_tLUqy1HJew",
       authDomain: "kasku-app-860fb.firebaseapp.com",
       projectId: "kasku-app-860fb",
       storageBucket: "kasku-app-860fb.firebasestorage.app",
-      messagingSenderId: "849201746291",
-      appId: "1:849201746291:web:7f9c4e2d1a8b6c3e5f0d1a"
+      messagingSenderId: "1084618402135",
+      appId: "1:1084618402135:web:6e6b49aada764e8f933612",
+      measurementId: "G-F2VG1EPLS9"
     };
 
     const resolvedFirebaseConfig =
@@ -1031,12 +1032,20 @@
         }
       } catch (err) {
         console.error('Auth error:', err);
-        const msg =
-          err.code === 'auth/email-already-in-use'
-            ? 'Email sudah terdaftar. Silakan pilih tab Masuk Akun.'
-            : err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password'
-            ? 'Email atau password tidak sesuai.'
-            : 'Gagal memproses autentikasi. Pastikan Email/Password aktif di Firebase.';
+        const AUTH_ERROR_MESSAGES = {
+          'auth/email-already-in-use': 'Email sudah terdaftar. Silakan pilih tab Masuk Akun.',
+          'auth/invalid-credential': 'Email atau password salah, atau akun ini dibuat via Google.',
+          'auth/wrong-password': 'Email atau password tidak sesuai.',
+          'auth/user-not-found': 'Akun belum terdaftar. Silakan daftar terlebih dahulu.',
+          'auth/invalid-email': 'Format email tidak valid.',
+          'auth/weak-password': 'Password minimal 6 karakter.',
+          'auth/user-disabled': 'Akun ini telah dinonaktifkan.',
+          'auth/too-many-requests': 'Terlalu banyak percobaan. Coba lagi beberapa saat lagi.',
+          'auth/network-request-failed': 'Koneksi internet bermasalah. Coba lagi.',
+          'auth/operation-not-allowed': 'Login Email/Password belum diaktifkan di Firebase.',
+          'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Konfigurasi Firebase (apiKey) tidak valid.'
+        };
+        const msg = AUTH_ERROR_MESSAGES[err.code] || `Gagal autentikasi (${err.code || err.message})`;
         showToast(msg, '⚠️');
       }
     }
@@ -1051,7 +1060,11 @@
         const msg =
           err.code === 'auth/unauthorized-domain'
             ? 'Tambahkan domain Vercel kamu di Firebase Auth -> Authorized domains'
-            : 'Gagal masuk dengan Google. Coba lagi atau gunakan Email/Password.';
+            : err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request'
+            ? 'Login Google dibatalkan.'
+            : err.code === 'auth/popup-blocked'
+            ? 'Popup diblokir browser. Izinkan popup lalu coba lagi.'
+            : `Gagal masuk dengan Google (${err.code || err.message})`;
         showToast(msg, '⚠️');
       }
     }
