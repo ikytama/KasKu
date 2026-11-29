@@ -400,20 +400,20 @@
           waFooter: 'Dicatat via KasKu • Semua Keuangan, Satu Tempat.'
         },
         expenseCategories: [
-          { id: 'exp-1', name: 'Makan & Minum', icon: '🍜' },
-          { id: 'exp-2', name: 'Transportasi', icon: '🚗' },
-          { id: 'exp-3', name: 'Tagihan & Utilitas', icon: '⚡' },
-          { id: 'exp-4', name: 'Belanja Harian', icon: '🛍️' },
-          { id: 'exp-5', name: 'Hiburan & Nongkrong', icon: '🎬' },
-          { id: 'exp-6', name: 'Kesehatan', icon: '💊' },
-          { id: 'exp-7', name: 'Lainnya', icon: '📦' }
+          { id: 'exp-1', name: 'Makan & Minum', icon: '🍜' , color: '#EA580C'},
+          { id: 'exp-2', name: 'Transportasi', icon: '🚗' , color: '#0EA5E9'},
+          { id: 'exp-3', name: 'Tagihan & Utilitas', icon: '⚡' , color: '#F59E0B'},
+          { id: 'exp-4', name: 'Belanja Harian', icon: '🛍️' , color: '#DB2777'},
+          { id: 'exp-5', name: 'Hiburan & Nongkrong', icon: '🎬' , color: '#7C3AED'},
+          { id: 'exp-6', name: 'Kesehatan', icon: '💊' , color: '#DC2626'},
+          { id: 'exp-7', name: 'Lainnya', icon: '📦', color: '#475569' }
         ],
         incomeCategories: [
-          { id: 'inc-1', name: 'Gaji Bulanan', icon: '💼' },
-          { id: 'inc-2', name: 'Bonus & THR', icon: '🎁' },
-          { id: 'inc-3', name: 'Hasil Proyek / Freelance', icon: '💻' },
-          { id: 'inc-4', name: 'Cashback & Bunga', icon: '📈' },
-          { id: 'inc-5', name: 'Lainnya', icon: '📦' }
+          { id: 'inc-1', name: 'Gaji Bulanan', icon: '💼' , color: '#16A34A'},
+          { id: 'inc-2', name: 'Bonus & THR', icon: '🎁' , color: '#F59E0B'},
+          { id: 'inc-3', name: 'Hasil Proyek / Freelance', icon: '💻' , color: '#0555AC'},
+          { id: 'inc-4', name: 'Cashback & Bunga', icon: '📈' , color: '#0D9488'},
+          { id: 'inc-5', name: 'Lainnya', icon: '📦', color: '#475569' }
         ],
         wallets: [
           { id: 'tunai', name: 'Tunai', group: 'Cash', balance: 0, badge: '💵' },
@@ -609,7 +609,7 @@
     const UI_STATE_KEYS = [
       'activeTab', 'selectedContactId', 'txFilter', 'contactFilter', 'contactSearch', 'settingsCategoryTab',
       'reportScope', 'isAppLocked', 'pinInputBuffer', 'authTab', 'bulkDeleteMode', 'selectedLedgerIds',
-      'pendingCopyText', 'pendingPdfFileName', 'pendingPdfJob'
+      'pendingCopyText', 'pendingPdfFileName', 'pendingPdfJob', 'walletReorderMode'
     ];
 
     function pickUiState(src) {
@@ -650,7 +650,8 @@
             iconType: ['emoji', 'text', 'image'].includes(w?.iconType) ? w.iconType : 'emoji',
             iconColor: String(w?.iconColor || ''),
             iconText: String(w?.iconText || ''),
-            iconImage: typeof w?.iconImage === 'string' && w.iconImage.startsWith('data:image/') ? w.iconImage : ''
+            iconImage: typeof w?.iconImage === 'string' && w.iconImage.startsWith('data:image/') ? w.iconImage : '',
+            parentId: String(w?.parentId || '')
           }))
         : base.wallets;
 
@@ -693,6 +694,7 @@
             fromWalletId: String(tx?.fromWalletId || ''),
             toWalletId: String(tx?.toWalletId || ''),
             category: String(tx?.category || ''),
+            subCategory: String(tx?.subCategory || ''),
             method: String(tx?.method || '')
           }))
         : [];
@@ -1204,7 +1206,43 @@
     function getWalletName(walletId) {
       if (!walletId || walletId === 'none') return 'Tanpa Mutasi Dompet';
       const w = state.wallets.find((item) => item.id === walletId);
-      return w ? w.name : 'Dompet';
+      if (!w) return 'Dompet';
+      const parent = getWalletParent(w);
+      return parent ? `${parent.name} · ${w.name}` : w.name;
+    }
+
+    /* ---- Kantong (pocket): dompet anak dengan parentId, punya saldo sendiri ---- */
+    function getWalletParent(w) {
+      return w?.parentId ? state.wallets.find((x) => x.id === w.parentId) || null : null;
+    }
+
+    function getWalletPockets(walletId) {
+      return state.wallets.filter((w) => w.parentId === walletId);
+    }
+
+    function getTopLevelWallets() {
+      return state.wallets.filter((w) => !getWalletParent(w));
+    }
+
+    function getWalletTotalWithPockets(w) {
+      return (Number(w.balance) || 0) + getWalletPockets(w.id).reduce((s, p) => s + (Number(p.balance) || 0), 0);
+    }
+
+    /* ---- Warna kategori (bisa custom; kategori lama dapat warna otomatis) ---- */
+    function getCategoryColor(cat, list) {
+      if (cat && /^#[0-9a-fA-F]{6}$/.test(cat.color || '')) return cat.color;
+      const idx = Math.max(0, (list || []).indexOf(cat));
+      return WALLET_ICON_COLORS[idx % WALLET_ICON_COLORS.length];
+    }
+
+    function findCategoryByName(type, name) {
+      const list = type === 'income' ? state.incomeCategories : state.expenseCategories;
+      const cat = list.find((c) => c.name === name);
+      return { cat, color: cat ? getCategoryColor(cat, list) : '#475569' };
+    }
+
+    function getTxDisplayTitle(tx) {
+      return tx.subCategory ? `${tx.title} › ${tx.subCategory}` : tx.title;
     }
 
     function buildPaymentMethodOptions(selected = 'QRIS') {
@@ -1221,9 +1259,13 @@
       if (includeNone) {
         html += `<option value="none" ${selected === 'none' ? 'selected' : ''}>Tanpa Mutasi Dompet (Catatan Saja)</option>`;
       }
-      html += state.wallets
-        .map((w) => `<option value="${w.id}" ${w.id === selected ? 'selected' : ''}>${w.badge} ${escapeHtml(w.name)} (${formatRupiahSigned(w.balance)})</option>`)
-        .join('');
+      const opt = (w, prefix) => `<option value="${w.id}" ${w.id === selected ? 'selected' : ''}>${prefix}${escapeHtml(w.name)} (${formatRupiahSigned(w.balance)})</option>`;
+      getTopLevelWallets().forEach((w) => {
+        html += opt(w, `${w.badge || '💳'} `);
+        getWalletPockets(w.id).forEach((p) => {
+          html += opt(p, '\u00A0\u00A0\u00A0\u00A0└ ');
+        });
+      });
       return html;
     }
 
@@ -1477,7 +1519,7 @@
 
             <div class="mt-3 pt-3 border-t border-white/15 flex items-center justify-between text-xs">
               <div>
-                <p class="text-[10px] text-blue-100">Total Saldo Dompet (${state.wallets.length})</p>
+                <p class="text-[10px] text-blue-100">Total Saldo Dompet (${getTopLevelWallets().length})</p>
                 <p class="font-bold text-white mt-0.5">${formatRupiahSigned(totalWallets)}</p>
               </div>
               <button
@@ -1598,21 +1640,23 @@
         iconBg = 'bg-blue-600/10 text-blue-700 dark:text-blue-300';
         amountClass = isIn ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400';
         sign = isIn ? '+' : '-';
-      } else {
-        const cat = state.expenseCategories.find((c) => c.name === (tx.category || tx.title));
-        if (cat) icon = cat.icon;
       }
-      if (tx.type === 'income') {
-        const cat = state.incomeCategories.find((c) => c.name === (tx.category || tx.title));
-        if (cat) icon = cat.icon;
+      let iconStyle = '';
+      if (tx.type === 'expense' || tx.type === 'income') {
+        const { cat, color } = findCategoryByName(tx.type, tx.category || tx.title);
+        if (cat) {
+          icon = cat.icon;
+          iconBg = '';
+          iconStyle = `background:${color}22;box-shadow:inset 0 0 0 1.5px ${color}55`;
+        }
       }
 
       return `
         <button type="button" onclick="openTxDetailSheet('${tx.id}')" class="wf-card glass w-full text-left p-3 rounded-2xl border flex items-center justify-between gap-2.5 hover:brightness-[1.03] active:scale-[0.995] transition">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-10 h-10 rounded-2xl ${iconBg} flex items-center justify-center text-base shrink-0">${icon}</div>
+            <div class="w-10 h-10 rounded-2xl ${iconBg} flex items-center justify-center text-base shrink-0" style="${iconStyle}">${icon}</div>
             <div class="min-w-0">
-              <p class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(tx.title)}</p>
+              <p class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(getTxDisplayTitle(tx))}</p>
               <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(tx.note || '-')} • <span class="font-medium text-slate-600 dark:text-slate-300">${escapeHtml(getTxWalletLabel(tx))}</span></p>
             </div>
           </div>
@@ -1759,7 +1803,9 @@
       const contact = tx.contactId ? state.contacts.find((c) => c.id === tx.contactId) : null;
       const rows = [['Jenis', typeLabel], ['Waktu', tx.timestamp]];
       if (tx.type === 'expense' || tx.type === 'income') {
-        rows.push(['Kategori', tx.category || tx.title], ['Dompet', getWalletName(tx.walletId)]);
+        rows.push(['Kategori', tx.category || tx.title]);
+        if (tx.subCategory) rows.push(['Sub Kategori', tx.subCategory]);
+        rows.push(['Dompet', getWalletName(tx.walletId)]);
         if (tx.method) rows.push(['Metode', tx.method]);
       } else if (tx.type === 'transfer') {
         rows.push(['Dari', getWalletName(tx.fromWalletId)], ['Ke', getWalletName(tx.toWalletId)]);
@@ -1779,7 +1825,7 @@
             <button onclick="closeOverlay()" aria-label="Tutup" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
           <div class="text-center py-1">
-            <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(tx.title)}</p>
+            <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(getTxDisplayTitle(tx))}</p>
             <p class="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">${formatRupiah(tx.amount)}</p>
           </div>
           <div class="rounded-2xl bg-white/50 dark:bg-white/5 border border-white/60 dark:border-white/10 divide-y divide-slate-200/60 dark:divide-white/5">
@@ -2216,6 +2262,61 @@
     function renderWalletsScreen() {
       const { totalWallets } = getTotals();
       const groups = ['Cash', 'Bank', 'E-Wallet'];
+      const reorder = !!state.walletReorderMode;
+      const handle = (id) =>
+        reorder
+          ? `<button type="button" aria-label="Geser untuk mengurutkan" onpointerdown="startWalletDrag(event, '${id}')" class="w-8 h-9 -ml-1 flex items-center justify-center text-slate-400 text-lg cursor-grab active:cursor-grabbing select-none" style="touch-action:none">⠿</button>`
+          : '';
+
+      const renderPocketRow = (p) => `
+        <div data-wid="${p.id}" data-scope="p:${p.parentId}" class="flex items-center justify-between gap-2 pl-2 pr-1 py-1.5 rounded-xl bg-white/40 dark:bg-white/5 border border-white/60 dark:border-white/10">
+          <div class="flex items-center gap-2 min-w-0">
+            ${handle(p.id)}
+            ${renderWalletIcon(p, 'w-7 h-7', 'text-[9px]')}
+            <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(p.name)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-[11px] font-bold ${p.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'}">${formatRupiahSigned(p.balance)}</span>
+            ${reorder ? '' : `<button onclick="openAdjustWalletModal('${p.id}')" class="px-2 py-1 rounded-lg bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold">Ubah</button>`}
+          </div>
+        </div>`;
+
+      const renderWalletCard = (w) => {
+        const pockets = getWalletPockets(w.id);
+        const total = getWalletTotalWithPockets(w);
+        return `
+          <div data-wid="${w.id}" data-scope="g:${w.group}" class="wf-card glass p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${handle(w.id)}
+                ${renderWalletIcon(w, 'w-10 h-10')}
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(w.name)}</p>
+                  <p class="text-[10px] text-slate-400">${pockets.length ? `${w.group} • ${pockets.length} kantong` : w.group}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-extrabold ${total < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${formatRupiahSigned(total)}</span>
+                ${reorder ? '' : `<button onclick="openAdjustWalletModal('${w.id}')" class="px-2 py-1 rounded-lg bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold">Ubah</button>`}
+              </div>
+            </div>
+            ${
+              pockets.length
+                ? `<div class="space-y-1.5 pl-3 border-l-2 border-blue-500/20 ml-4">
+                    <div class="flex items-center justify-between px-2 text-[10px] text-slate-500 dark:text-slate-400">
+                      <span>Saldo utama</span><span class="font-bold">${formatRupiahSigned(w.balance)}</span>
+                    </div>
+                    ${pockets.map(renderPocketRow).join('')}
+                  </div>`
+                : ''
+            }
+            ${
+              w.group === 'Bank' && !reorder
+                ? `<button onclick="openAddWalletModal('${w.id}')" class="ml-4 text-[10px] font-bold text-blue-700 dark:text-blue-300 hover:underline">+ Tambah Kantong</button>`
+                : ''
+            }
+          </div>`;
+      };
 
       return `
         <div class="space-y-4">
@@ -2238,38 +2339,23 @@
             </div>
           </div>
 
+          <div class="flex items-center justify-between">
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">${reorder ? 'Tahan ⠿ lalu geser untuk mengurutkan' : 'Urutan ini dipakai di semua pilihan dompet'}</p>
+            <button onclick="toggleWalletReorder()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${reorder ? 'bg-blue-600 text-white' : 'glass border text-slate-700 dark:text-slate-200'}">${reorder ? '✓ Selesai' : '⇅ Urutkan'}</button>
+          </div>
+
           ${groups
             .map((grp) => {
-              const items = state.wallets.filter((w) => w.group === grp);
+              const items = getTopLevelWallets().filter((w) => w.group === grp);
               if (!items.length) return '';
-              const grpTotal = items.reduce((s, w) => s + w.balance, 0);
+              const grpTotal = items.reduce((s, w) => s + getWalletTotalWithPockets(w), 0);
               return `
                 <div>
                   <div class="flex items-center justify-between mb-1.5 px-1">
                     <h2 class="text-xs font-bold text-slate-700 dark:text-slate-300">${grp} (${items.length})</h2>
                     <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${formatRupiahSigned(grpTotal)}</span>
                   </div>
-                  <div class="space-y-2">
-                    ${items
-                      .map(
-                        (w) => `
-                        <div class="wf-card glass p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
-                          <div class="flex items-center gap-2.5">
-                            ${renderWalletIcon(w, 'w-10 h-10')}
-                            <div>
-                              <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(w.name)}</p>
-                              <p class="text-[10px] text-slate-400">${w.group}</p>
-                            </div>
-                          </div>
-                          <div class="flex items-center gap-2">
-                            <span class="text-xs font-extrabold ${w.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${formatRupiahSigned(w.balance)}</span>
-                            <button onclick="openAdjustWalletModal('${w.id}')" class="px-2 py-1 rounded-lg bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold">Ubah</button>
-                          </div>
-                        </div>
-                      `
-                      )
-                      .join('')}
-                  </div>
+                  <div class="space-y-2">${items.map(renderWalletCard).join('')}</div>
                 </div>
               `;
             })
@@ -2277,6 +2363,58 @@
         </div>
       `;
     }
+
+    function toggleWalletReorder() {
+      state.walletReorderMode = !state.walletReorderMode;
+      render();
+    }
+
+    /* ---- Geser untuk mengurutkan (pointer events: jalan di HP & desktop) ---- */
+    let walletDrag = null;
+
+    function startWalletDrag(ev, walletId) {
+      const item = ev.currentTarget.closest('[data-wid]');
+      if (!item) return;
+      ev.preventDefault();
+      walletDrag = { id: walletId, scope: item.dataset.scope, item, pointerId: ev.pointerId };
+      try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (e) {}
+      item.classList.add('ring-2', 'ring-blue-500', 'relative', 'z-10');
+    }
+
+    document.addEventListener('pointermove', (ev) => {
+      if (!walletDrag || ev.pointerId !== walletDrag.pointerId) return;
+      ev.preventDefault();
+      const under = document.elementFromPoint(ev.clientX, ev.clientY);
+      const target = under?.closest(`[data-scope="${walletDrag.scope}"]`);
+      if (!target || target === walletDrag.item) {
+        // Gulir otomatis saat mendekati tepi layar
+        const sc = document.getElementById('screenContent');
+        const r = sc?.getBoundingClientRect();
+        if (r && ev.clientY < r.top + 40) sc.scrollTop -= 8;
+        if (r && ev.clientY > r.bottom - 120) sc.scrollTop += 8;
+        return;
+      }
+      const rect = target.getBoundingClientRect();
+      if (ev.clientY < rect.top + rect.height / 2) target.before(walletDrag.item);
+      else target.after(walletDrag.item);
+    }, { passive: false });
+
+    function endWalletDrag(ev) {
+      if (!walletDrag || (ev && ev.pointerId !== walletDrag.pointerId)) return;
+      const scope = walletDrag.scope;
+      walletDrag = null;
+      const ids = [...document.querySelectorAll(`[data-scope="${scope}"]`)].map((el) => el.dataset.wid);
+      const slots = [];
+      state.wallets.forEach((w, i) => { if (ids.includes(w.id)) slots.push(i); });
+      const ordered = ids.map((id) => state.wallets.find((w) => w.id === id)).filter(Boolean);
+      if (ordered.length === slots.length) {
+        slots.forEach((slot, k) => { state.wallets[slot] = ordered[k]; });
+        persistUserState();
+      }
+      render();
+    }
+    document.addEventListener('pointerup', endWalletDrag);
+    document.addEventListener('pointercancel', endWalletDrag);
 
     function renderSubpageHeader(title, subtitle, backTab = 'home', backLabel = 'Beranda') {
       return `
@@ -2398,17 +2536,11 @@
     }
 
     function renderManageCategoriesScreen() {
-      const catList = state.settingsCategoryTab === 'expense' ? state.expenseCategories : state.incomeCategories;
+      const isExpense = state.settingsCategoryTab === 'expense';
+      const catList = isExpense ? state.expenseCategories : state.incomeCategories;
       return `
         <div class="space-y-4">
-          <div class="flex items-center justify-between pt-1">
-            <div>
-              <button onclick="switchTab('home')" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline mb-0.5">← Kembali ke Beranda</button>
-              <h1 class="text-base font-extrabold text-slate-900 dark:text-white">Kelola Kategori</h1>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Tambah, ubah, atau hapus kategori transaksi</p>
-            </div>
-            ${renderTopActionPills()}
-          </div>
+          ${renderSubpageHeader('Kelola Kategori', 'Warna, ikon & sub kategori transaksi')}
 
           <div class="wf-card glass rounded-3xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex items-center justify-between">
@@ -2417,30 +2549,40 @@
             </div>
 
             <div class="grid grid-cols-2 gap-1 bg-slate-900/5 dark:bg-white/10 p-1 rounded-xl">
-              <button onclick="state.settingsCategoryTab='expense'; render()" class="py-1.5 rounded-lg text-[11px] font-bold ${state.settingsCategoryTab === 'expense' ? 'glass text-rose-600 shadow-sm' : 'text-slate-500'}">
+              <button onclick="state.settingsCategoryTab='expense'; render()" class="py-1.5 rounded-lg text-[11px] font-bold ${isExpense ? 'glass text-rose-600 shadow-sm' : 'text-slate-500'}">
                 Pengeluaran (${state.expenseCategories.length})
               </button>
-              <button onclick="state.settingsCategoryTab='income'; render()" class="py-1.5 rounded-lg text-[11px] font-bold ${state.settingsCategoryTab === 'income' ? 'glass text-emerald-600 shadow-sm' : 'text-slate-500'}">
+              <button onclick="state.settingsCategoryTab='income'; render()" class="py-1.5 rounded-lg text-[11px] font-bold ${!isExpense ? 'glass text-emerald-600 shadow-sm' : 'text-slate-500'}">
                 Pemasukan (${state.incomeCategories.length})
               </button>
             </div>
 
             <div class="space-y-1.5">
               ${catList
-                .map(
-                  (cat) => `
-                  <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/50 dark:bg-white/5 border border-white/60 dark:border-white/10">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <span class="text-base">${cat.icon}</span>
-                      <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(cat.name)}</span>
+                .map((cat) => {
+                  const color = getCategoryColor(cat, catList);
+                  const subs = Array.isArray(cat.subs) ? cat.subs : [];
+                  return `
+                  <div class="p-2.5 rounded-xl bg-white/50 dark:bg-white/5 border border-white/60 dark:border-white/10 space-y-1.5" style="border-left:4px solid ${color}">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-8 h-8 rounded-lg flex items-center justify-center text-base shrink-0" style="background:${color}22">${cat.icon}</span>
+                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(cat.name)}</span>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="openCategoryModal('edit', '${cat.id}')" class="px-2 py-1 rounded-lg glass border border-slate-200 dark:border-slate-700 text-[10px] font-bold">Ubah</button>
+                        <button onclick="deleteCategory('${cat.id}')" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-[10px] font-bold text-rose-600">Hapus</button>
+                      </div>
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                      <button onclick="openCategoryModal('edit', '${cat.id}')" class="px-2 py-1 rounded-lg glass border border-slate-200 dark:border-slate-700 text-[10px] font-bold">Ubah</button>
-                      <button onclick="deleteCategory('${cat.id}')" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-[10px] font-bold text-rose-600">Hapus</button>
-                    </div>
-                  </div>
-                `
-                )
+                    ${
+                      subs.length
+                        ? `<div class="flex flex-wrap gap-1 pl-10">${subs
+                            .map((sub) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background:${color}1f;color:${color}">${escapeHtml(sub.name)}</span>`)
+                            .join('')}</div>`
+                        : ''
+                    }
+                  </div>`;
+                })
                 .join('')}
             </div>
           </div>
@@ -2588,7 +2730,7 @@
             <td>${idx + 1}</td>
             <td>${escapeHtml(r.timestamp)}</td>
             <td>${escapeHtml(r.type.toUpperCase())}</td>
-            <td>${escapeHtml(r.title)}</td>
+            <td>${escapeHtml(getTxDisplayTitle(r))}</td>
             <td>${escapeHtml(r.note || '-')}</td>
             <td>${escapeHtml(getTxWalletLabel(r))}</td>
             <td>${r.amount}</td>
@@ -3188,52 +3330,154 @@
       } catch (e) {}
     }
 
+    let categoryDraft = null;
+
     function openCategoryModal(mode, catId = null) {
-      const list = state.settingsCategoryTab === 'expense' ? state.expenseCategories : state.incomeCategories;
+      const isExpense = state.settingsCategoryTab === 'expense';
+      const list = isExpense ? state.expenseCategories : state.incomeCategories;
       const existing = mode === 'edit' ? list.find((c) => c.id === catId) : null;
-      const selectedIcon = existing ? existing.icon : '🍜';
+      categoryDraft = {
+        icon: existing ? existing.icon : '🍜',
+        color: existing ? getCategoryColor(existing, list) : WALLET_ICON_COLORS[list.length % WALLET_ICON_COLORS.length],
+        subs: existing && Array.isArray(existing.subs) ? existing.subs.map((x) => ({ ...x })) : []
+      };
 
       const overlay = document.getElementById('overlayContainer');
       overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
-        <div class="glass-strong rounded-t-3xl p-4 space-y-3 animate-slide-up border-t">
+        <div onclick="closeOverlay()" class="flex-1"></div>
+        <div class="glass-strong rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t max-h-[92%] overflow-y-auto phone-scroll">
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold">${mode === 'edit' ? '✎ Ubah Kategori' : '+ Tambah Kategori'}</h2>
+            <h2 class="text-sm font-extrabold">${mode === 'edit' ? '✎ Ubah Kategori' : '+ Tambah Kategori'} ${isExpense ? 'Pengeluaran' : 'Pemasukan'}</h2>
             <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
-          <div class="grid grid-cols-8 gap-1.5">
-            ${EMOJI_CHOICES.map((em) => `<button type="button" onclick="selectCategoryEmoji('${em}', this)" class="cat-emoji-btn h-9 rounded-lg bg-slate-900/5 dark:bg-white/10 flex items-center justify-center text-sm ${em === selectedIcon ? 'ring-2 ring-indigo-500' : ''}">${em}</button>`).join('')}
+          <div class="flex items-center gap-3">
+            <span id="catPreview" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0"></span>
+            <input id="catNameValue" type="text" maxlength="40" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="Nama kategori" class="flex-1 glass-input border rounded-xl px-3 py-2.5 text-xs font-semibold" />
           </div>
-          <input type="hidden" id="catIconValue" value="${selectedIcon}" />
-          <input id="catNameValue" type="text" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="Nama kategori" class="w-full glass-input border rounded-xl px-3 py-2.5 text-xs font-semibold" />
+          <div>
+            <p class="text-[10px] font-bold text-slate-500 mb-1">Ikon</p>
+            <div class="grid grid-cols-8 gap-1.5">
+              ${EMOJI_CHOICES.map((em) => `<button type="button" onclick="setCategoryDraft('icon', '${em}')" class="cat-emoji-btn h-9 rounded-lg bg-slate-900/5 dark:bg-white/10 flex items-center justify-center text-sm" data-val="${em}">${em}</button>`).join('')}
+            </div>
+          </div>
+          <div>
+            <p class="text-[10px] font-bold text-slate-500 mb-1">Warna</p>
+            <div class="grid grid-cols-6 gap-1.5">
+              ${WALLET_ICON_COLORS.map((c) => `<button type="button" aria-label="Warna ${c}" onclick="setCategoryDraft('color', '${c}')" class="cat-color-btn h-8 rounded-lg" data-val="${c}" style="background:${c}"></button>`).join('')}
+            </div>
+          </div>
+          ${
+            isExpense
+              ? `<div class="rounded-2xl bg-white/40 dark:bg-white/5 border border-white/60 dark:border-white/10 p-3 space-y-2">
+                  <p class="text-[10px] font-bold text-slate-500">Sub Kategori <span class="font-normal">(opsional, warnanya ikut kategori)</span></p>
+                  <div id="catSubList" class="flex flex-wrap gap-1.5"></div>
+                  <div class="flex gap-2">
+                    <input id="catSubInput" type="text" maxlength="30" placeholder="Mis. Kopi, Makan Siang" onkeydown="if(event.key==='Enter'){event.preventDefault();addCategorySubDraft();}" class="flex-1 glass-input border rounded-xl px-3 py-2 text-xs" />
+                    <button type="button" onclick="addCategorySubDraft()" class="px-3 rounded-xl bg-blue-600/10 text-blue-700 dark:text-blue-300 text-xs font-bold">+ Tambah</button>
+                  </div>
+                </div>`
+              : ''
+          }
           <button onclick="saveCategoryForm('${mode}', '${catId || ''}')" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan Kategori</button>
         </div>
       `;
+      refreshCategoryDraftUI();
     }
 
-    function selectCategoryEmoji(em, btn) {
-      document.getElementById('catIconValue').value = em;
-      document.querySelectorAll('.cat-emoji-btn').forEach((b) => b.classList.remove('ring-2', 'ring-indigo-500'));
-      btn?.classList.add('ring-2', 'ring-indigo-500');
+    function setCategoryDraft(field, value) {
+      if (!categoryDraft) return;
+      categoryDraft[field] = value;
+      refreshCategoryDraftUI();
+    }
+
+    function refreshCategoryDraftUI() {
+      if (!categoryDraft) return;
+      const { icon, color, subs } = categoryDraft;
+      const prev = document.getElementById('catPreview');
+      if (prev) {
+        prev.textContent = icon;
+        prev.style.background = color + '22';
+        prev.style.boxShadow = `inset 0 0 0 2px ${color}`;
+      }
+      document.querySelectorAll('.cat-emoji-btn').forEach((b) => b.classList.toggle('ring-2', b.dataset.val === icon));
+      document.querySelectorAll('.cat-emoji-btn').forEach((b) => b.classList.toggle('ring-indigo-500', b.dataset.val === icon));
+      document.querySelectorAll('.cat-color-btn').forEach((b) => {
+        const on = b.dataset.val === color;
+        b.classList.toggle('ring-2', on);
+        b.classList.toggle('ring-offset-2', on);
+        b.classList.toggle('ring-blue-600', on);
+      });
+      const listEl = document.getElementById('catSubList');
+      if (listEl) {
+        listEl.innerHTML = subs.length
+          ? subs
+              .map((sub, i) => `<span class="inline-flex items-center gap-1 text-[11px] font-semibold pl-2.5 pr-1 py-1 rounded-full" style="background:${color}1f;color:${color}">${escapeHtml(sub.name)}<button type="button" aria-label="Hapus ${escapeHtml(sub.name)}" onclick="removeCategorySubDraft(${i})" class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black" style="background:${color}33">×</button></span>`)
+              .join('')
+          : '<span class="text-[10px] text-slate-400">Belum ada sub kategori</span>';
+      }
+    }
+
+    function addCategorySubDraft() {
+      const input = document.getElementById('catSubInput');
+      const name = (input?.value || '').trim();
+      if (!name || !categoryDraft) return;
+      if (categoryDraft.subs.some((x) => x.name.toLowerCase() === name.toLowerCase())) {
+        showToast('Sub kategori sudah ada', '⚠️');
+        return;
+      }
+      categoryDraft.subs.push({ id: 'sub-' + Date.now(), name });
+      input.value = '';
+      input.focus();
+      refreshCategoryDraftUI();
+    }
+
+    function removeCategorySubDraft(index) {
+      if (!categoryDraft) return;
+      categoryDraft.subs.splice(index, 1);
+      refreshCategoryDraftUI();
     }
 
     function saveCategoryForm(mode, catId) {
-      const icon = document.getElementById('catIconValue').value || '📦';
+      if (!categoryDraft) return;
       const name = (document.getElementById('catNameValue').value || '').trim();
       if (!name) {
         showToast('Nama kategori wajib diisi', '⚠️');
         return;
       }
-      const list = state.settingsCategoryTab === 'expense' ? state.expenseCategories : state.incomeCategories;
+      // Sub yang masih diketik tapi belum ditekan "+ Tambah" ikut disimpan
+      const pendingSub = (document.getElementById('catSubInput')?.value || '').trim();
+      if (pendingSub && !categoryDraft.subs.some((x) => x.name.toLowerCase() === pendingSub.toLowerCase())) {
+        categoryDraft.subs.push({ id: 'sub-' + Date.now(), name: pendingSub });
+      }
+      const isExpense = state.settingsCategoryTab === 'expense';
+      const list = isExpense ? state.expenseCategories : state.incomeCategories;
+      if (list.some((c) => c.id !== catId && c.name.toLowerCase() === name.toLowerCase())) {
+        showToast('Nama kategori sudah dipakai', '⚠️');
+        return;
+      }
+      const fields = { name, icon: categoryDraft.icon || '📦', color: categoryDraft.color };
+      if (isExpense) fields.subs = categoryDraft.subs;
       if (mode === 'edit') {
         const item = list.find((c) => c.id === catId);
         if (item) {
-          item.icon = icon;
-          item.name = name;
+          const oldName = item.name;
+          Object.assign(item, fields);
+          // Ganti nama kategori → transaksi lama ikut diperbarui supaya warna & ikon tetap nyambung
+          if (oldName !== name) {
+            const type = isExpense ? 'expense' : 'income';
+            state.transactions.forEach((tx) => {
+              if (tx.type === type && (tx.category || tx.title) === oldName) {
+                tx.category = name;
+                tx.title = name;
+              }
+            });
+          }
         }
       } else {
-        list.push({ id: 'cat-' + Date.now(), name, icon });
+        list.push({ id: 'cat-' + Date.now(), ...fields });
       }
+      categoryDraft = null;
       persistUserState();
       closeOverlay();
       render();
@@ -3254,50 +3498,6 @@
       persistUserState();
       render();
       showToast('Kategori dihapus', '🗑️');
-    }
-
-    function openAddWalletModal() {
-      const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
-      overlay.innerHTML = `
-        <div class="glass-strong rounded-t-3xl p-4 space-y-3 animate-slide-up border-t">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold">+ Tambah Dompet Baru</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <select id="newWalletGroup" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">
-              <option value="Bank">🏦 Bank</option>
-              <option value="E-Wallet">📱 E-Wallet</option>
-              <option value="Cash">💵 Tunai</option>
-            </select>
-            <input id="newWalletName" type="text" placeholder="Nama dompet" class="glass-input border rounded-xl px-3 py-2 text-xs font-semibold" />
-          </div>
-          <input id="newWalletBalance" type="text" inputmode="numeric" value="0" oninput="this.value = formatInputThousands(this.value)" class="w-full glass-input border rounded-xl px-3 py-2 text-sm font-extrabold" />
-          <button onclick="saveNewWallet()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan Dompet</button>
-        </div>
-      `;
-    }
-
-    function saveNewWallet() {
-      const group = document.getElementById('newWalletGroup').value;
-      const name = (document.getElementById('newWalletName').value || '').trim();
-      const balance = parseFormattedNumber(document.getElementById('newWalletBalance').value);
-      if (!name) {
-        showToast('Nama dompet wajib diisi', '⚠️');
-        return;
-      }
-      if (state.wallets.some((w) => w.name.toLowerCase() === name.toLowerCase())) {
-        showToast('Nama dompet sudah dipakai', '⚠️');
-        return;
-      }
-      const badge = group === 'Bank' ? '🏦' : group === 'E-Wallet' ? '📱' : '💵';
-      const iconColor = group === 'Bank' ? '#0555AC' : group === 'E-Wallet' ? '#0EA5E9' : '#16A34A';
-      state.wallets.push({ id: 'wallet-' + Date.now(), name, group, balance, badge, iconType: 'text', iconColor, iconText: getWalletInitials(name), iconImage: '' });
-      persistUserState();
-      closeOverlay();
-      render();
-      showToast(`Dompet ${name} ditambahkan. Ketuk "Ubah" untuk ganti ikon`, '✓');
     }
 
     function openEditContactModal(contactId) {
@@ -3482,6 +3682,25 @@
       valEl.textContent = formatRupiah(parseFloat(calcDisplay) || 0);
     }
 
+    function buildSubCategoryOptions(categoryName, selected = '') {
+      const cat = state.expenseCategories.find((c) => c.name === categoryName);
+      const subs = Array.isArray(cat?.subs) ? cat.subs : [];
+      const missing = selected && !subs.some((x) => x.name === selected) ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)}</option>` : '';
+      return `<option value="">— Tanpa sub kategori —</option>${missing}${subs
+        .map((x) => `<option value="${escapeHtml(x.name)}" ${x.name === selected ? 'selected' : ''}>${escapeHtml(x.name)}</option>`)
+        .join('')}`;
+    }
+
+    function refreshSubCategoryOptions() {
+      const catName = document.getElementById('inpCategory')?.value || '';
+      const sel = document.getElementById('inpSubCategory');
+      const wrap = document.getElementById('inpSubCategoryWrap');
+      if (!sel || !wrap) return;
+      sel.innerHTML = buildSubCategoryOptions(catName, '');
+      const cat = state.expenseCategories.find((c) => c.name === catName);
+      wrap.classList.toggle('hidden', !(cat?.subs || []).length);
+    }
+
     function renderInputSheetContent() {
       const overlay = document.getElementById('overlayContainer');
       const t = inputSheetState.type;
@@ -3504,13 +3723,21 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label for="inpCategory" class="block text-[10px] font-bold text-slate-500 mb-1">Kategori</label>
-              <select id="inpCategory" class="${selectCls}">${missingCat}${catOptions}</select>
+              <select id="inpCategory" onchange="refreshSubCategoryOptions()" class="${selectCls}">${missingCat}${catOptions}</select>
             </div>
             <div>
               <label for="inpWallet" class="block text-[10px] font-bold text-slate-500 mb-1">${t === 'expense' ? 'Sumber Dompet' : 'Dompet Tujuan'}</label>
               <select id="inpWallet" class="${selectCls}">${buildWalletOptions(false, editing?.walletId || 'tunai')}</select>
             </div>
           </div>
+          ${
+            t === 'expense'
+              ? `<div id="inpSubCategoryWrap" class="${(cats.find((c) => c.name === catSel)?.subs || []).length ? '' : 'hidden'}">
+                  <label for="inpSubCategory" class="block text-[10px] font-bold text-slate-500 mb-1">Sub Kategori</label>
+                  <select id="inpSubCategory" class="${selectCls}">${buildSubCategoryOptions(catSel, editing?.subCategory || '')}</select>
+                </div>`
+              : ''
+          }
         `;
       } else if (t === 'transfer') {
         dynamicFieldsHtml = `
@@ -3640,14 +3867,15 @@
       const note = (document.getElementById('inpNote')?.value || '').trim();
       const rawDt = document.getElementById('inpDateTime')?.value || '';
       const timestamp = rawDt ? rawDt.replace('T', ' ').slice(0, 16) : getCurrentTimestampStr();
-      const empty = { walletId: '', fromWalletId: '', toWalletId: '', category: '', method: '', contactId: '', ledgerId: '' };
+      const empty = { walletId: '', fromWalletId: '', toWalletId: '', category: '', subCategory: '', method: '', contactId: '', ledgerId: '' };
       let data;
       let contact = null;
 
       if (t === 'expense' || t === 'income') {
         const category = document.getElementById('inpCategory').value;
         const walletId = document.getElementById('inpWallet').value;
-        data = { ...empty, type: t, subType: t, title: category, category, note: note || category, amount, walletId, method: '', timestamp };
+        const subCategory = t === 'expense' ? document.getElementById('inpSubCategory')?.value || '' : '';
+        data = { ...empty, type: t, subType: t, title: category, category, subCategory, note: note || subCategory || category, amount, walletId, method: '', timestamp };
       } else if (t === 'transfer') {
         const fromWalletId = document.getElementById('inpFromWallet').value;
         const toWalletId = document.getElementById('inpToWallet').value;
@@ -3978,7 +4206,7 @@
       const expense = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
       const typeName = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer', debt: 'Utang/Piutang' };
       const body = rows
-        .map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.timestamp)}</td><td>${typeName[r.type] || r.type}</td><td>${escapeHtml(r.title)}</td><td>${escapeHtml(r.note || '-')}</td><td>${escapeHtml(getTxWalletLabel(r))}</td><td class="r">${formatRupiah(r.amount)}</td></tr>`)
+        .map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.timestamp)}</td><td>${typeName[r.type] || r.type}</td><td>${escapeHtml(getTxDisplayTitle(r))}</td><td>${escapeHtml(r.note || '-')}</td><td>${escapeHtml(getTxWalletLabel(r))}</td><td class="r">${formatRupiah(r.amount)}</td></tr>`)
         .join('');
       return reportShell(
         `Laporan Bulanan — ${formatMonthYearLabel(state.selectedMonth)}`,
@@ -4053,17 +4281,44 @@
     }
 
     let walletIconDraft = null;
+    let walletEditorCtx = null; // { walletId, parentId, isNew }
+
+    function openAddWalletModal(parentId = '') {
+      openWalletEditor('', parentId);
+    }
 
     function openAdjustWalletModal(walletId) {
-      const wallet = state.wallets.find((w) => w.id === walletId);
-      if (!wallet) return;
-      walletIconDraft = {
-        iconType: wallet.iconType || 'emoji',
-        badge: wallet.badge || '💳',
-        iconColor: safeIconColor(wallet.iconColor),
-        iconText: wallet.iconText || getWalletInitials(wallet.name),
-        iconImage: wallet.iconImage || ''
-      };
+      openWalletEditor(walletId, '');
+    }
+
+    function walletGroupDefaultColor(group) {
+      return group === 'Bank' ? '#0555AC' : group === 'E-Wallet' ? '#0EA5E9' : '#16A34A';
+    }
+
+    function openWalletEditor(walletId, parentId) {
+      const wallet = walletId ? state.wallets.find((w) => w.id === walletId) : null;
+      if (walletId && !wallet) return;
+      const isNew = !wallet;
+      const parent = isNew ? (parentId ? state.wallets.find((w) => w.id === parentId) : null) : getWalletParent(wallet);
+      const isPocket = !!parent;
+      const group = wallet?.group || parent?.group || 'Bank';
+      walletEditorCtx = { walletId: wallet?.id || '', parentId: parent?.id || '', isNew };
+      walletIconDraft = wallet
+        ? {
+            iconType: wallet.iconType || 'emoji',
+            badge: wallet.badge || '💳',
+            iconColor: safeIconColor(wallet.iconColor),
+            iconText: wallet.iconText || getWalletInitials(wallet.name),
+            iconImage: wallet.iconImage || ''
+          }
+        : isPocket
+        ? { iconType: 'emoji', badge: '🐷', iconColor: safeIconColor(parent.iconColor), iconText: '', iconImage: '' }
+        : { iconType: 'text', badge: '🏦', iconColor: walletGroupDefaultColor(group), iconText: '', iconImage: '' };
+
+      const pockets = wallet && !isPocket ? getWalletPockets(wallet.id) : [];
+      const showPocketSection = wallet && !isPocket && group === 'Bank';
+      const title = isNew ? (isPocket ? `+ Kantong Baru di ${escapeHtml(parent.name)}` : '+ Tambah Dompet Baru') : isPocket ? 'Ubah Kantong' : 'Ubah Dompet';
+
       const overlay = document.getElementById('overlayContainer');
       overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
@@ -4071,7 +4326,7 @@
         <div class="glass-strong border-t rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up max-h-[92%] overflow-y-auto phone-scroll">
           <div class="mx-auto w-10 h-1 rounded-full bg-slate-400/40"></div>
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Ubah Dompet</h2>
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">${title}</h2>
             <button onclick="closeOverlay()" aria-label="Tutup" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
 
@@ -4079,28 +4334,75 @@
             <div class="flex items-center gap-3">
               <div id="walletIconPreview"></div>
               <div class="flex-1 min-w-0">
-                <p class="text-[10px] font-bold text-slate-500 mb-1">Ikon Dompet</p>
+                <p class="text-[10px] font-bold text-slate-500 mb-1">Ikon ${isPocket ? 'Kantong' : 'Dompet'}</p>
                 <div id="walletIconTypeTabs" class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900/5 dark:bg-white/5"></div>
               </div>
             </div>
             <div id="walletIconPanel"></div>
           </div>
 
+          ${
+            isPocket
+              ? ''
+              : `<div>
+                  <label for="walletGroupInput" class="block text-[10px] font-bold text-slate-500 mb-1">Jenis Dompet</label>
+                  <select id="walletGroupInput" onchange="onWalletGroupChange(this.value)" ${pockets.length ? 'disabled' : ''} class="glass-input border w-full rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-900 dark:text-white">
+                    <option value="Bank" ${group === 'Bank' ? 'selected' : ''}>🏦 Rekening Bank</option>
+                    <option value="E-Wallet" ${group === 'E-Wallet' ? 'selected' : ''}>📱 E-Wallet</option>
+                    <option value="Cash" ${group === 'Cash' ? 'selected' : ''}>💵 Tunai</option>
+                  </select>
+                </div>`
+          }
           <div>
-            <label for="adjustNameInput" class="block text-[10px] font-bold text-slate-500 mb-1">Nama Dompet</label>
-            <input id="adjustNameInput" type="text" value="${escapeHtml(wallet.name)}" oninput="refreshWalletIconPreview()" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
+            <label for="adjustNameInput" class="block text-[10px] font-bold text-slate-500 mb-1">Nama ${isPocket ? 'Kantong' : 'Dompet'}</label>
+            <input id="adjustNameInput" type="text" maxlength="40" value="${escapeHtml(wallet?.name || '')}" placeholder="${isPocket ? 'Contoh: Dana Darurat, Liburan' : 'Contoh: Jago, BNI, Blu'}" oninput="refreshWalletIconPreview()" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
           </div>
           <div>
-            <label for="adjustBalanceInput" class="block text-[10px] font-bold text-slate-500 mb-1">Koreksi Saldo (Rp)</label>
-            <input id="adjustBalanceInput" type="text" inputmode="numeric" value="${formatInputThousands(Math.max(0, wallet.balance))}" oninput="this.value = formatInputThousands(this.value)" class="glass-input border w-full rounded-xl px-3 py-2 text-lg font-extrabold text-slate-900 dark:text-white" />
+            <label for="adjustBalanceInput" class="block text-[10px] font-bold text-slate-500 mb-1">${isNew ? 'Saldo Awal (Rp)' : pockets.length ? 'Koreksi Saldo Utama (di luar kantong)' : 'Koreksi Saldo (Rp)'}</label>
+            <input id="adjustBalanceInput" type="text" inputmode="numeric" value="${formatInputThousands(Math.max(0, wallet?.balance || 0)) || '0'}" oninput="this.value = formatInputThousands(this.value)" class="glass-input border w-full rounded-xl px-3 py-2 text-lg font-extrabold text-slate-900 dark:text-white" />
           </div>
-          <div class="grid grid-cols-3 gap-2">
-            <button onclick="confirmDeleteWallet('${wallet.id}')" class="py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold text-xs">Hapus</button>
-            <button onclick="submitAdjustWallet('${wallet.id}')" class="col-span-2 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/25">Simpan</button>
-          </div>
+
+          ${
+            showPocketSection
+              ? `<div class="rounded-2xl bg-white/40 dark:bg-white/5 border border-white/60 dark:border-white/10 p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <p class="text-xs font-extrabold text-slate-900 dark:text-white">👛 Kantong (${pockets.length})</p>
+                    <button type="button" onclick="openAddWalletModal('${wallet.id}')" class="text-[11px] font-bold text-blue-700 dark:text-blue-300">+ Tambah Kantong</button>
+                  </div>
+                  ${
+                    pockets.length
+                      ? pockets
+                          .map(
+                            (p) => `<button type="button" onclick="openAdjustWalletModal('${p.id}')" class="w-full flex items-center justify-between gap-2 p-2 rounded-xl bg-white/60 dark:bg-white/5 text-left">
+                              <span class="flex items-center gap-2 min-w-0">${renderWalletIcon(p, 'w-7 h-7', 'text-[9px]')}<span class="text-[11px] font-semibold truncate">${escapeHtml(p.name)}</span></span>
+                              <span class="text-[11px] font-bold shrink-0">${formatRupiahSigned(p.balance)} ›</span>
+                            </button>`
+                          )
+                          .join('')
+                      : '<p class="text-[10px] text-slate-500 dark:text-slate-400">Belum ada kantong. Cocok untuk Jago, SeaBank, Blu, dll.</p>'
+                  }
+                </div>`
+              : ''
+          }
+
+          ${
+            isNew
+              ? `<button onclick="submitWalletEditor()" class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/25">Simpan ${isPocket ? 'Kantong' : 'Dompet'}</button>`
+              : `<div class="grid grid-cols-3 gap-2">
+                  <button onclick="confirmDeleteWallet('${wallet.id}')" class="py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold text-xs">Hapus</button>
+                  <button onclick="submitWalletEditor()" class="col-span-2 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/25">Simpan</button>
+                </div>`
+          }
         </div>
       `;
       refreshWalletIconEditor();
+    }
+
+    function onWalletGroupChange(group) {
+      if (walletIconDraft && walletEditorCtx?.isNew && walletIconDraft.iconType === 'text') {
+        walletIconDraft.iconColor = walletGroupDefaultColor(group);
+        refreshWalletIconEditor();
+      }
     }
 
     function refreshWalletIconPreview() {
@@ -4188,49 +4490,74 @@
       reader.readAsDataURL(file);
     }
 
-    function submitAdjustWallet(walletId) {
-      const wallet = state.wallets.find((w) => w.id === walletId);
-      if (!wallet) return;
+    function submitWalletEditor() {
+      const ctx = walletEditorCtx;
+      if (!ctx || !walletIconDraft) return;
       const name = (document.getElementById('adjustNameInput').value || '').trim();
       if (!name) {
-        showToast('Nama dompet wajib diisi', '⚠️');
+        showToast('Nama wajib diisi', '⚠️');
         return;
       }
-      if (state.wallets.some((w) => w.id !== walletId && w.name.toLowerCase() === name.toLowerCase())) {
-        showToast('Nama dompet sudah dipakai', '⚠️');
+      if (walletIconDraft.iconType === 'image' && !walletIconDraft.iconImage) {
+        showToast('Pilih gambar dulu atau gunakan Emoji / Inisial', '⚠️');
         return;
       }
-      wallet.name = name;
-      wallet.balance = parseFormattedNumber(document.getElementById('adjustBalanceInput').value);
-      if (walletIconDraft) {
-        if (walletIconDraft.iconType === 'image' && !walletIconDraft.iconImage) {
-          showToast('Pilih gambar dulu atau gunakan Emoji / Inisial', '⚠️');
-          return;
+      // Nama unik di level yang sama (kantong boleh bernama sama di bank berbeda)
+      const sameLevel = state.wallets.filter((w) => (w.parentId || '') === ctx.parentId && w.id !== ctx.walletId);
+      if (sameLevel.some((w) => w.name.toLowerCase() === name.toLowerCase())) {
+        showToast('Nama sudah dipakai', '⚠️');
+        return;
+      }
+      const balance = parseFormattedNumber(document.getElementById('adjustBalanceInput').value);
+      const parent = ctx.parentId ? state.wallets.find((w) => w.id === ctx.parentId) : null;
+      const groupEl = document.getElementById('walletGroupInput');
+      const group = parent ? parent.group : groupEl && !groupEl.disabled ? groupEl.value : null;
+      const iconFields = {
+        iconType: walletIconDraft.iconType,
+        badge: walletIconDraft.badge || '💳',
+        iconColor: safeIconColor(walletIconDraft.iconColor),
+        iconText: String(walletIconDraft.iconText || '').trim().slice(0, 4) || getWalletInitials(name),
+        iconImage: walletIconDraft.iconType === 'image' ? walletIconDraft.iconImage : ''
+      };
+
+      if (ctx.isNew) {
+        const w = { id: 'wallet-' + Date.now(), name, group: group || 'Bank', balance, parentId: ctx.parentId, ...iconFields };
+        if (parent) {
+          // Sisipkan setelah kantong terakhir bank ini supaya urutannya rapi
+          const lastIdx = state.wallets.reduce((acc, x, i) => (x.id === parent.id || x.parentId === parent.id ? i : acc), -1);
+          state.wallets.splice(lastIdx + 1, 0, w);
+        } else {
+          state.wallets.push(w);
         }
-        wallet.iconType = walletIconDraft.iconType;
-        wallet.badge = walletIconDraft.badge || wallet.badge;
-        wallet.iconColor = safeIconColor(walletIconDraft.iconColor);
-        wallet.iconText = String(walletIconDraft.iconText || '').trim().slice(0, 4) || getWalletInitials(name);
-        wallet.iconImage = walletIconDraft.iconType === 'image' ? walletIconDraft.iconImage : '';
-        walletIconDraft = null;
+      } else {
+        const wallet = state.wallets.find((w) => w.id === ctx.walletId);
+        if (!wallet) return;
+        Object.assign(wallet, { name, balance, ...iconFields });
+        if (group) wallet.group = group;
       }
+      walletIconDraft = null;
       persistUserState();
       closeOverlay();
       render();
-      showToast('Dompet diperbarui', '✓');
+      showToast(ctx.isNew ? `${parent ? 'Kantong' : 'Dompet'} ${name} ditambahkan` : 'Perubahan disimpan', '✓');
     }
 
     function confirmDeleteWallet(walletId) {
       const wallet = state.wallets.find((w) => w.id === walletId);
       if (!wallet) return;
-      if (state.wallets.length <= 1) {
+      const isPocket = !!getWalletParent(wallet);
+      if (!isPocket && getWalletPockets(walletId).length) {
+        showToast('Hapus semua kantong di dompet ini dulu', '⚠️');
+        return;
+      }
+      if (!isPocket && getTopLevelWallets().length <= 1) {
         showToast('Minimal harus ada 1 dompet', '⚠️');
         return;
       }
       openConfirmSheet({
-        title: `Hapus dompet ${escapeHtml(wallet.name)}?`,
-        message: 'Riwayat transaksi tetap ada, tapi tidak lagi terhubung ke saldo dompet ini.',
-        confirmLabel: 'Hapus Dompet',
+        title: `Hapus ${isPocket ? 'kantong' : 'dompet'} ${escapeHtml(getWalletName(walletId))}?`,
+        message: 'Riwayat transaksi tetap ada, tapi tidak lagi terhubung ke saldo ini.',
+        confirmLabel: 'Hapus',
         danger: true,
         onConfirm: () => {
           // Bekukan label teks selagi nama dompet masih ada, lalu lepas tautan ID-nya
@@ -4244,7 +4571,7 @@
           state.wallets = state.wallets.filter((w) => w.id !== walletId);
           persistUserState();
           render();
-          showToast('Dompet dihapus', '🗑️');
+          showToast(`${isPocket ? 'Kantong' : 'Dompet'} dihapus`, '🗑️');
         }
       });
     }
