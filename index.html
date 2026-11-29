@@ -1114,12 +1114,15 @@
 
     // Pengaruh tiap jenis catatan ke saldo bersih kontak (positif = dia berutang ke kamu)
     const LEDGER_SIGN = { piutang: 1, bayar_utang: 1, terima_bayar: -1, utang: -1 };
-    const LEDGER_STYLE = {
-      piutang: { label: 'Piutang Baru', badge: 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400', amount: 'text-amber-600 dark:text-amber-400' },
-      utang: { label: 'Utang Baru', badge: 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400', amount: 'text-rose-600 dark:text-rose-400' },
-      terima_bayar: { label: 'Terima Pembayaran', badge: 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400', amount: 'text-emerald-600 dark:text-emerald-400' },
-      bayar_utang: { label: 'Bayar Utang', badge: 'bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-400', amount: 'text-sky-600 dark:text-sky-400' }
-    };
+    // Model BonKu: hanya 2 arah. Diberikan = uang dari kamu ke kontak (+), Diterima = uang dari kontak ke kamu (−).
+    // Jenis lama (utang / bayar_utang) tetap dibaca: utang = Diterima, bayar_utang = Diberikan.
+    const GIVE_STYLE = { label: 'Diberikan', badge: 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400', amount: 'text-amber-600 dark:text-amber-400' };
+    const RECEIVE_STYLE = { label: 'Diterima', badge: 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400', amount: 'text-emerald-600 dark:text-emerald-400' };
+    const LEDGER_STYLE = { piutang: GIVE_STYLE, bayar_utang: GIVE_STYLE, utang: RECEIVE_STYLE, terima_bayar: RECEIVE_STYLE };
+
+    function isGiveKind(kind) {
+      return (LEDGER_SIGN[kind] || 0) > 0;
+    }
 
     // Tanggal transaksi = updatedAt (ikut berubah saat diedit); createdAt jadi cadangan
     function getEntryDate(e) {
@@ -1140,12 +1143,17 @@
 
     function describeBalance(net, contactName) {
       if (net === 0) return 'Lunas';
-      return net > 0 ? `${contactName} utang ke kamu` : `Kamu utang ke ${contactName}`;
+      return net > 0 ? `piutang • ${contactName} utang ke kamu` : `utang • kamu utang ke ${contactName}`;
     }
 
     function getContactBreakdown(contact) {
-      const sum = (kind) => (contact.entries || []).filter((e) => e.kind === kind).reduce((s, e) => s + (Number(e.amount) || 0), 0);
-      return { piutang: sum('piutang'), terimaBayar: sum('terima_bayar'), utang: sum('utang'), bayarUtang: sum('bayar_utang') };
+      let given = 0;
+      let received = 0;
+      (contact.entries || []).forEach((e) => {
+        if (isGiveKind(e.kind)) given += Number(e.amount) || 0;
+        else received += Number(e.amount) || 0;
+      });
+      return { given, received };
     }
 
     function getContactNetBalance(contact) {
@@ -1619,8 +1627,8 @@
     /* =========================================================================
        TRANSAKSI: NORMALISASI, EFEK SALDO, DETAIL, EDIT & HAPUS
        ========================================================================= */
-    const DEBT_KIND_TITLES = { piutang: 'Piutang', utang: 'Utang', terima_bayar: 'Terima Cicilan', bayar_utang: 'Bayar Utang' };
-    const DEBT_KIND_LABELS = { piutang: 'Piutang Baru', utang: 'Utang Baru', terima_bayar: 'Terima Pembayaran', bayar_utang: 'Bayar Utang' };
+    const DEBT_KIND_TITLES = { piutang: 'Diberikan ke', bayar_utang: 'Diberikan ke', utang: 'Diterima dari', terima_bayar: 'Diterima dari' };
+    const DEBT_KIND_LABELS = { piutang: 'Diberikan', bayar_utang: 'Diberikan', utang: 'Diterima', terima_bayar: 'Diterima' };
     // Efek ke saldo dompet: piutang = uang keluar, utang = uang masuk, dst.
     const DEBT_WALLET_SIGN = { piutang: -1, utang: 1, terima_bayar: 1, bayar_utang: -1 };
 
@@ -1795,9 +1803,38 @@
       const contact = state.contacts.find((c) => c.id === contactId);
       const entry = contact?.entries.find((e) => e.id === entryId);
       if (!entry) return;
+      const give = isGiveKind(entry.kind);
+      const overlay = document.getElementById('overlayContainer');
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
+      overlay.innerHTML = `
+        <div onclick="closeOverlay()" class="flex-1"></div>
+        <div class="glass-strong border-t rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up">
+          <div class="mx-auto w-10 h-1 rounded-full bg-slate-400/40"></div>
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Catatan Lama</h2>
+            <button onclick="closeOverlay()" aria-label="Tutup" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
+          </div>
+          <div class="text-center py-1">
+            <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(entry.note)} • ${escapeHtml(getEntryDate(entry))}</p>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white">${formatRupiah(entry.amount)}</p>
+            <p class="text-xs font-bold ${give ? 'text-amber-600' : 'text-emerald-600'}">${give ? `Diberikan (kamu → ${escapeHtml(contact.name)})` : `Diterima (${escapeHtml(contact.name)} → kamu)`}</p>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 text-center">Catatan hasil migrasi ini tidak punya data transaksi lengkap, tapi arahnya bisa dibalik kalau salah.</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="confirmDeleteLedgerEntry('${contactId}', '${entryId}')" class="py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold text-xs">🗑️ Hapus</button>
+            <button onclick="flipLedgerEntry('${contactId}', '${entryId}')" class="col-span-2 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/25">⇄ Ubah jadi ${give ? 'Diterima' : 'Diberikan'}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function confirmDeleteLedgerEntry(contactId, entryId) {
+      const contact = state.contacts.find((c) => c.id === contactId);
+      const entry = contact?.entries.find((e) => e.id === entryId);
+      if (!entry) return;
       openConfirmSheet({
         title: 'Hapus catatan ini?',
-        message: `Catatan lama ini tidak punya data transaksi sehingga tidak bisa diedit. Hapus <strong>${escapeHtml(entry.note)}</strong> (${formatRupiah(entry.amount)})?`,
+        message: `Hapus <strong>${escapeHtml(entry.note)}</strong> (${formatRupiah(entry.amount)})?`,
         confirmLabel: 'Hapus',
         danger: true,
         onConfirm: () => {
@@ -1807,6 +1844,23 @@
           showToast('Catatan dihapus', '🗑️');
         }
       });
+    }
+
+    // Balik arah catatan lama (Diberikan ↔ Diterima), termasuk koreksi saldo dompet bila terhubung
+    function flipLedgerEntry(contactId, entryId) {
+      const contact = state.contacts.find((c) => c.id === contactId);
+      const entry = contact?.entries.find((e) => e.id === entryId);
+      if (!entry) return;
+      const newKind = isGiveKind(entry.kind) ? 'terima_bayar' : 'piutang';
+      if (entry.walletId && entry.walletId !== 'none') {
+        const w = state.wallets.find((x) => x.id === entry.walletId);
+        if (w) w.balance += ((DEBT_WALLET_SIGN[newKind] || 0) - (DEBT_WALLET_SIGN[entry.kind] || 0)) * entry.amount;
+      }
+      entry.kind = newKind;
+      persistUserState();
+      closeOverlay();
+      render();
+      showToast(`Diubah jadi ${DEBT_KIND_LABELS[newKind]}`, '⇄');
     }
 
     function renderTransactionsScreen() {
@@ -2079,11 +2133,9 @@
             <div class="mt-3.5 pt-3 border-t border-white/15">
               <p class="text-[10px] text-blue-100 font-medium">${statusLabel}</p>
               <p class="text-2xl font-extrabold tracking-tight mt-0.5">${formatRupiah(net)}</p>
-              <div class="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-blue-100 bg-white/10 rounded-xl px-3 py-2">
-                <span>Piutang: <strong class="text-white">+${formatRupiah(breakdown.piutang)}</strong></span>
-                <span>Diterima: <strong class="text-white">−${formatRupiah(breakdown.terimaBayar)}</strong></span>
-                <span>Utang: <strong class="text-white">−${formatRupiah(breakdown.utang)}</strong></span>
-                <span>Dibayar: <strong class="text-white">+${formatRupiah(breakdown.bayarUtang)}</strong></span>
+              <div class="mt-2.5 grid grid-cols-2 gap-x-3 text-[10px] text-blue-100 bg-white/10 rounded-xl px-3 py-2">
+                <span>Total diberikan<br /><strong class="text-white text-xs">${formatRupiah(breakdown.given)}</strong></span>
+                <span>Total diterima<br /><strong class="text-white text-xs">${formatRupiah(breakdown.received)}</strong></span>
               </div>
             </div>
           </div>
@@ -3474,16 +3526,18 @@
           </div>
         `;
       } else if (t === 'debt') {
-        const isSettlement = editing && (editing.subType === 'terima_bayar' || editing.subType === 'bayar_utang');
-        const kinds = isSettlement
-          ? [['terima_bayar', '📥 Terima Pembayaran'], ['bayar_utang', '📤 Bayar Utang']]
-          : [['piutang', '↗ Piutang (kamu meminjamkan)'], ['utang', '↙ Utang (kamu meminjam)']];
+        // Model BonKu: cukup 2 arah uang. Jenis lama otomatis dipetakan saat diedit.
+        const editingGive = editing ? isGiveKind(editing.subType) : true;
+        const kinds = [
+          ['piutang', '↗ Diberikan (kamu → kontak)', editingGive],
+          ['terima_bayar', '↙ Diterima (kontak → kamu)', !editingGive]
+        ];
         dynamicFieldsHtml = `
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label for="inpDebtKind" class="block text-[10px] font-bold text-slate-500 mb-1">Jenis</label>
               <select id="inpDebtKind" class="${selectCls}">
-                ${kinds.map(([v, l]) => `<option value="${v}" ${editing?.subType === v ? 'selected' : ''}>${l}</option>`).join('')}
+                ${kinds.map(([v, l, sel]) => `<option value="${v}" ${sel ? 'selected' : ''}>${l}</option>`).join('')}
               </select>
             </div>
             <div>
@@ -3661,7 +3715,7 @@
       if (!contact) return;
       const net = getContactNetBalance(contact);
       const absNet = Math.abs(net);
-      const defaultKind = net >= 0 ? 'terima_bayar' : 'bayar_utang';
+      const defaultKind = net >= 0 ? 'terima_bayar' : 'piutang';
 
       const overlay = document.getElementById('overlayContainer');
       overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
@@ -3673,8 +3727,8 @@
           </div>
           <p class="text-[11px] text-slate-600 dark:text-slate-300">Saldo sekarang: <strong>${formatRupiah(absNet)}</strong> (${escapeHtml(describeBalance(net, contact.name))})</p>
           <select id="settleKind" class="w-full glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">
-            <option value="terima_bayar" ${defaultKind === 'terima_bayar' ? 'selected' : ''}>📥 Terima Pembayaran (${escapeHtml(contact.name)} bayar ke kamu)</option>
-            <option value="bayar_utang" ${defaultKind === 'bayar_utang' ? 'selected' : ''}>📤 Bayar Utang (kamu bayar ke ${escapeHtml(contact.name)})</option>
+            <option value="terima_bayar" ${defaultKind === 'terima_bayar' ? 'selected' : ''}>↙ Diterima (${escapeHtml(contact.name)} bayar ke kamu)</option>
+            <option value="piutang" ${defaultKind === 'piutang' ? 'selected' : ''}>↗ Diberikan (kamu bayar ke ${escapeHtml(contact.name)})</option>
           </select>
           <div class="bg-white/40 dark:bg-slate-950/40 border-white/60 dark:border-white/10 rounded-2xl p-3 border border-slate-200 dark:border-slate-800">
             <div class="flex items-center justify-between mb-1">
@@ -3904,15 +3958,16 @@
       const net = getContactNetBalance(contact);
       const status = net === 0 ? 'LUNAS' : net > 0 ? `Piutang dari ${escapeHtml(contact.name)}` : `Utang kepada ${escapeHtml(contact.name)}`;
       const rows = getLedgerWithRunningBalance(contact)
-        .map((e, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(getEntryDate(e))}</td><td>${DEBT_KIND_LABELS[e.kind] || e.kind}</td><td>${escapeHtml(e.note)}</td><td>${escapeHtml(e.method)}</td><td class="r">${e.delta >= 0 ? '+' : '−'}${formatRupiah(e.amount)}</td><td class="r">${formatRupiahSigned(e.runningBalance)}</td></tr>`)
+        .map((e, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(getEntryDate(e))}</td><td>${escapeHtml(e.note)}${e.method && e.method !== 'Tunai / Manual' ? ` · ${escapeHtml(e.method)}` : ''}</td><td class="r">${e.delta > 0 ? formatRupiah(e.amount) : ''}</td><td class="r">${e.delta < 0 ? formatRupiah(e.amount) : ''}</td><td class="r">${formatRupiah(e.runningBalance)} ${e.runningBalance > 0 ? '(piutang)' : e.runningBalance < 0 ? '(utang)' : '(lunas)'}</td></tr>`)
         .join('');
       return reportShell(
         `Buku Besar — ${contact.name}`,
         `${escapeHtml(contact.phone || '-')} • ${escapeHtml(contact.note || 'Kontak')}`,
         `<div class="cards"><div class="card"><small>Status</small><b>${status}</b></div><div class="card"><small>Saldo Bersih</small><b>${formatRupiah(net)}</b></div><div class="card"><small>Jumlah Catatan</small><b>${contact.entries.length}</b></div></div>
-         <table><thead><tr><th>No</th><th>Tanggal</th><th>Jenis</th><th>Catatan</th><th>Metode</th><th class="r">Nominal</th><th class="r">Saldo</th></tr></thead>
+         <table><thead><tr><th>No</th><th>Tanggal</th><th>Keterangan</th><th class="r">Diberikan</th><th class="r">Diterima</th><th class="r">Saldo</th></tr></thead>
          <tbody>${rows || '<tr><td colspan="7">Belum ada catatan</td></tr>'}</tbody></table>
-         <p class="sub" style="margin-top:8px">Saldo positif = ${escapeHtml(contact.name)} berutang ke ${escapeHtml(state.userProfile.name)}; negatif = sebaliknya.</p>`
+         <p style="margin-top:10px;font-weight:700">${net === 0 ? 'Sudah lunas.' : net > 0 ? `${escapeHtml(contact.name)} masih perlu bayar ke ${escapeHtml(state.userProfile.name)}: ${formatRupiah(net)}.` : `${escapeHtml(state.userProfile.name)} masih perlu bayar ke ${escapeHtml(contact.name)}: ${formatRupiah(net)}.`}</p>
+         <p class="sub">Diberikan = uang dari ${escapeHtml(state.userProfile.name)} ke ${escapeHtml(contact.name)}. Diterima = uang dari ${escapeHtml(contact.name)} ke ${escapeHtml(state.userProfile.name)}.</p>`
       );
     }
 
