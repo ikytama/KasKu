@@ -735,6 +735,8 @@
             phone: String(c?.phone || ''),
             note: String(c?.note || 'Kontak'),
             slug: String(c?.slug || c?.id || `contact-${idx}`),
+            createdAt: String(c?.createdAt || ''),
+            drivePdf: c?.drivePdf && typeof c.drivePdf === 'object' ? { fileId: String(c.drivePdf.fileId || ''), link: String(c.drivePdf.link || ''), sig: String(c.drivePdf.sig || ''), updatedAt: String(c.drivePdf.updatedAt || '') } : null,
             entries: Array.isArray(c?.entries)
               ? c.entries.map((e, eIdx) => ({
                   id: e?.id || `entry-${idx}-${eIdx}`,
@@ -2573,11 +2575,6 @@
               <input id="accNameInput" type="text" maxlength="60" value="${escapeHtml(p.name)}" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
             </div>
 
-            <div>
-              <label for="accWaFooterInput" class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">Footer Otomatis Pesan WhatsApp</label>
-              <input id="accWaFooterInput" type="text" value="${escapeHtml(p.waFooter)}" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-medium text-slate-900 dark:text-white" />
-            </div>
-
             <button onclick="saveAccountProfile()" class="wf-btn-primary w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/25 transition">
               Simpan Perubahan Profil
             </button>
@@ -4153,67 +4150,161 @@
       });
     }
 
-    function openWhatsAppModal(contactId) {
-      const contact = state.contacts.find((c) => c.id === contactId);
-      if (!contact) return;
-      const waMessage = buildContactSummaryText(contact);
-      state.pendingCopyText = waMessage;
+    /* =========================================================================
+       BAGIKAN / KIRIM WA (+ opsional link PDF di Google Drive)
+       Teks & PDF yang dibagikan ditulis dari sudut pandang KONTAK (penerima).
+       ========================================================================= */
+    const APP_PUBLIC_URL = 'https://kasku-eltic.vercel.app';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    let shareCtx = null; // { contactId, channel: 'wa'|'share', withPdf, status, link, error }
+    let driveToken = null;
+    let driveTokenExp = 0;
 
-      const overlay = document.getElementById('overlayContainer');
-      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
-      overlay.innerHTML = `
-        <div class="glass-strong rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold">💬 Pesan WhatsApp</h2>
-            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
-          </div>
-          <pre class="bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl p-3 text-[11px] whitespace-pre-wrap font-sans">${escapeHtml(waMessage)}</pre>
-          <div class="grid ${contact.phone ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
-            <button onclick="copyPendingText('Pesan WA disalin'); closeOverlay();" class="py-3 rounded-2xl bg-slate-900/5 dark:bg-white/10 text-slate-800 dark:text-white font-bold text-xs">📋 Salin</button>
-            ${contact.phone ? `<button onclick="openWhatsAppChat('${contact.id}')" class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/25">💬 Buka WhatsApp</button>` : ''}
-          </div>
-          ${contact.phone ? '' : '<p class="text-[10px] text-center text-slate-500">Isi nomor WA kontak (✎ Edit) untuk kirim langsung.</p>'}
-        </div>
-      `;
+    function rpTight(n) {
+      return formatRupiah(n).replace('Rp ', 'Rp');
     }
 
-    function normalizeWaNumber(phone) {
-      let digits = String(phone || '').replace(/\D/g, '');
-      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
-      return digits;
+    function getFirstName(name) {
+      return String(name || '').trim().split(/\s+/)[0] || String(name || '');
     }
 
-    function openWhatsAppChat(contactId) {
-      const contact = state.contacts.find((c) => c.id === contactId);
-      const number = normalizeWaNumber(contact?.phone);
-      if (!number) {
-        showToast('Nomor WA kontak belum diisi', '⚠️');
-        return;
-      }
-      closeOverlay();
-      window.open(`https://wa.me/${number}?text=${encodeURIComponent(state.pendingCopyText || '')}`, '_blank', 'noopener,noreferrer');
+    // Tanda tangan isi catatan: kalau tidak berubah, link Drive lama dipakai lagi tanpa unggah ulang
+    function getLedgerSignature(contact) {
+      const ledger = getLedgerWithRunningBalance(contact);
+      return JSON.stringify([contact.name, state.userProfile.name, ledger.map((e) => [e.id, e.kind, e.amount, e.note, getEntryDate(e)])]);
     }
 
-    function buildContactSummaryText(contact) {
+    function getReadyDriveLink(contact) {
+      const d = contact.drivePdf;
+      return d && d.link && d.sig === getLedgerSignature(contact) ? d.link : '';
+    }
+
+    function buildContactSummaryText(contact, link = '') {
+      const me = state.userProfile.name || 'aku';
+      const latest = getLedgerWithRunningBalance(contact).slice(-3).reverse();
+      const lines = latest.map((e, i) => `${i + 1}. ${e.note} (${rpTight(e.amount)} | ${e.delta > 0 ? 'Kamu terima' : 'Kamu berikan'})`);
       const net = getContactNetBalance(contact);
-      const latestThree = getLedgerWithRunningBalance(contact).slice(-3).reverse();
-      const lines = latestThree.map((e, i) => `${i + 1}. ${e.note} (${e.delta >= 0 ? '+' : '-'}${formatRupiah(e.amount)} • ${LEDGER_STYLE[e.kind]?.label || e.kind})`);
-      const status = net === 0 ? 'LUNAS' : net > 0 ? `kamu masih utang ke saya ${formatRupiah(net)}` : `saya masih utang ke kamu ${formatRupiah(net)}`;
+      let saldo = net > 0 ? `Kamu masih utang ke aku ${rpTight(net)}` : net < 0 ? `Aku masih utang ke kamu ${rpTight(net)}` : 'Lunas, sudah tidak ada utang di antara kita';
+      if (link) saldo += `, lengkapnya kamu bisa cek di ${link}`;
       return [
-        `Halo *${contact.name}*, ringkasan catatan kita:`,
-        ...(lines.length ? lines : ['- Belum ada mutasi']),
-        `Saldo Bersih: *${status}*`,
-        `— _${state.userProfile.waFooter}_`
+        `Halo ${getFirstName(contact.name)}, ini ringkasan catatan kita di aplikasi KasKu:`,
+        '',
+        ...(lines.length ? lines : ['- Belum ada catatan']),
+        '',
+        `Saldo Bersih: ${saldo}`,
+        '',
+        `_via KasKu_ ${me}`,
+        `Yuk pakai aplikasi KasKu juga untuk catat semua keuangan kamu, satu tempat akses di ${APP_PUBLIC_URL}`
       ].join('\n');
     }
 
-    async function shareContactSummary(contactId) {
+    function openWhatsAppModal(contactId, withPdf = false) {
+      openShareSheet(contactId, 'wa', withPdf);
+    }
+
+    function shareContactSummary(contactId) {
+      openShareSheet(contactId, 'share', false);
+    }
+
+    function openShareSheet(contactId, channel, withPdf = false) {
       const contact = state.contacts.find((c) => c.id === contactId);
       if (!contact) return;
-      const text = buildContactSummaryText(contact);
+      const link = getReadyDriveLink(contact);
+      shareCtx = { contactId, channel, withPdf, status: link ? 'ready' : 'idle', link, error: '' };
+      const overlay = document.getElementById('overlayContainer');
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
+      overlay.innerHTML = `
+        <div onclick="closeOverlay()" class="flex-1"></div>
+        <div class="glass-strong rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t max-h-[92%] overflow-y-auto phone-scroll">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold">${channel === 'wa' ? '💬 Kirim WA' : '📤 Bagikan'} ke ${escapeHtml(contact.name)}</h2>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
+          </div>
+          <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-white/50 dark:bg-white/5 border border-white/60 dark:border-white/10 cursor-pointer">
+            <input id="shareWithPdf" type="checkbox" ${withPdf ? 'checked' : ''} onchange="setShareWithPdf(this.checked)" class="mt-0.5 w-4 h-4 accent-blue-600 shrink-0" />
+            <span class="min-w-0">
+              <span class="block text-xs font-extrabold text-slate-900 dark:text-white">📎 Lampirkan link PDF</span>
+              <span class="block text-[10px] text-slate-500 dark:text-slate-400 leading-snug">PDF versi ${escapeHtml(getFirstName(contact.name))} diunggah ke Google Drive kamu (folder KasKu). Link-nya tetap sama tiap kali diperbarui.</span>
+            </span>
+          </label>
+          <pre id="sharePreview" class="bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl p-3 text-[11px] whitespace-pre-wrap font-sans max-h-56 overflow-y-auto"></pre>
+          <p id="shareStatus" class="text-[11px] text-center text-slate-500 dark:text-slate-400 hidden"></p>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="copyShareText()" class="py-3 rounded-2xl bg-slate-900/5 dark:bg-white/10 text-slate-800 dark:text-white font-bold text-xs">📋 Salin</button>
+            <button id="shareMainBtn" onclick="runShareMain()" class="col-span-2 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/25 disabled:opacity-60"></button>
+          </div>
+        </div>
+      `;
+      if (withPdf && !link) prepareContactPdf(contact, 'recipient');
+      updateShareUI();
+    }
+
+    function setShareWithPdf(on) {
+      if (!shareCtx) return;
+      shareCtx.withPdf = on;
+      shareCtx.error = '';
+      const contact = state.contacts.find((c) => c.id === shareCtx.contactId);
+      if (on && contact && shareCtx.status !== 'ready') prepareContactPdf(contact, 'recipient');
+      updateShareUI();
+    }
+
+    function getShareText() {
+      const contact = state.contacts.find((c) => c.id === shareCtx?.contactId);
+      if (!contact) return '';
+      return buildContactSummaryText(contact, shareCtx.withPdf && shareCtx.status === 'ready' ? shareCtx.link : '');
+    }
+
+    function updateShareUI() {
+      if (!shareCtx) return;
+      const pre = document.getElementById('sharePreview');
+      const btn = document.getElementById('shareMainBtn');
+      const st = document.getElementById('shareStatus');
+      if (!pre || !btn) return;
+      const contact = state.contacts.find((c) => c.id === shareCtx.contactId);
+      let text = getShareText();
+      if (shareCtx.withPdf && shareCtx.status !== 'ready') {
+        text = buildContactSummaryText(contact, '🔗 (link PDF muncul di sini setelah diunggah)');
+      }
+      pre.textContent = text;
+      const needsUpload = shareCtx.withPdf && shareCtx.status !== 'ready';
+      btn.disabled = shareCtx.status === 'uploading';
+      btn.textContent =
+        shareCtx.status === 'uploading'
+          ? '⏳ Mengunggah PDF ke Drive…'
+          : needsUpload
+          ? '☁️ Unggah PDF ke Google Drive'
+          : shareCtx.channel === 'wa'
+          ? '🚀 Buka WhatsApp'
+          : '📤 Bagikan';
+      const msg = shareCtx.error || (shareCtx.status === 'ready' && shareCtx.withPdf ? '✓ Link PDF siap. Ketuk tombol hijau untuk kirim.' : '');
+      st.textContent = msg;
+      st.classList.toggle('hidden', !msg);
+      st.classList.toggle('text-rose-600', !!shareCtx.error);
+    }
+
+    function copyShareText() {
+      copyTextToClipboard(getShareText(), 'Pesan disalin');
+    }
+
+    async function runShareMain() {
+      if (!shareCtx) return;
+      const contact = state.contacts.find((c) => c.id === shareCtx.contactId);
+      if (!contact) return;
+      if (shareCtx.withPdf && shareCtx.status !== 'ready') {
+        await uploadContactPdfFlow(contact);
+        return;
+      }
+      const text = getShareText();
+      if (shareCtx.channel === 'wa') {
+        const number = normalizeWaNumber(contact.phone);
+        closeOverlay();
+        window.open(`https://wa.me/${number}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+        return;
+      }
       if (navigator.share) {
         try {
-          await navigator.share({ title: `Ringkasan KasKu — ${contact.name}`, text });
+          await navigator.share({ text });
+          closeOverlay();
           return;
         } catch (e) {
           if (e?.name === 'AbortError') return;
@@ -4222,26 +4313,170 @@
       copyTextToClipboard(text, 'Ringkasan disalin, tinggal tempel');
     }
 
+    function normalizeWaNumber(phone) {
+      let digits = String(phone || '').replace(/\D/g, '');
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      return digits;
+    }
+
+    /* ---- Google Drive: izin lewat akun Google yang sama dengan Firebase Auth ---- */
+    async function getDriveToken() {
+      if (driveToken && Date.now() < driveTokenExp) return driveToken;
+      if (!auth?.currentUser || !fbModules) throw Object.assign(new Error('Belum terhubung ke akun'), { code: 'kasku/no-auth' });
+      const { GoogleAuthProvider, reauthenticateWithPopup, linkWithPopup } = fbModules;
+      const provider = new GoogleAuthProvider();
+      provider.addScope(DRIVE_SCOPE);
+      const user = auth.currentUser;
+      const googleInfo = user.providerData.find((x) => x.providerId === 'google.com');
+      if (googleInfo?.email) provider.setCustomParameters({ login_hint: googleInfo.email });
+      // Akun Google → minta izin Drive. Akun email → hubungkan akun Google sekali.
+      const result = googleInfo ? await reauthenticateWithPopup(user, provider) : await linkWithPopup(user, provider);
+      const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken;
+      if (!token) throw new Error('Izin Google Drive tidak didapat');
+      driveToken = token;
+      driveTokenExp = Date.now() + 50 * 60 * 1000;
+      return token;
+    }
+
+    async function driveFetch(url, opts, token) {
+      const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${token}` } });
+      if (!res.ok) {
+        let body = {};
+        try { body = await res.json(); } catch (e) {}
+        const reason = body?.error?.errors?.[0]?.reason || body?.error?.status || '';
+        const err = new Error(body?.error?.message || `Drive error ${res.status}`);
+        err.status = res.status;
+        err.reason = reason;
+        throw err;
+      }
+      return res.json();
+    }
+
+    async function ensureDriveFolder(token) {
+      const key = `kasku_drive_folder_${currentUid}`;
+      const cached = readLocalPref(key, '');
+      if (cached) {
+        try {
+          const f = await driveFetch(`https://www.googleapis.com/drive/v3/files/${cached}?fields=id,trashed`, {}, token);
+          if (!f.trashed) return cached;
+        } catch (e) {}
+      }
+      const q = encodeURIComponent("name='KasKu' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+      const found = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&spaces=drive`, {}, token);
+      let id = found.files?.[0]?.id;
+      if (!id) {
+        const created = await driveFetch(
+          'https://www.googleapis.com/drive/v3/files?fields=id',
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'KasKu', mimeType: 'application/vnd.google-apps.folder' }) },
+          token
+        );
+        id = created.id;
+      }
+      writeLocalPref(key, id);
+      return id;
+    }
+
+    async function uploadPdfToDrive(blob, fileName, existingFileId, token) {
+      // File lama masih ada → timpa isinya supaya link yang sudah dikirim tetap berlaku
+      if (existingFileId) {
+        try {
+          const f = await driveFetch(
+            `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=media&fields=id,webViewLink,trashed`,
+            { method: 'PATCH', headers: { 'Content-Type': 'application/pdf' }, body: blob },
+            token
+          );
+          if (!f.trashed) return { fileId: f.id, link: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` };
+        } catch (e) {
+          if (e.status !== 404 && e.status !== 403) throw e;
+        }
+      }
+      const folderId = await ensureDriveFolder(token);
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify({ name: fileName, mimeType: 'application/pdf', parents: [folderId] })], { type: 'application/json' }));
+      form.append('file', blob, fileName);
+      const f = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', body: form }, token);
+      await driveFetch(
+        `https://www.googleapis.com/drive/v3/files/${f.id}/permissions?fields=id`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) },
+        token
+      );
+      return { fileId: f.id, link: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` };
+    }
+
+    function getDriveErrorMessage(err) {
+      const code = err?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'Izin Google dibatalkan.';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment')
+        return 'Popup Google diblokir. Izinkan popup, atau buka KasKu di Safari/Chrome lalu coba lagi.';
+      if (code === 'auth/user-mismatch') return 'Pilih akun Google yang sama dengan akun KasKu kamu.';
+      if (code === 'auth/credential-already-in-use')
+        return 'Akun Google itu sudah terdaftar sebagai akun KasKu lain. Pilih akun Google lain.';
+      if (code === 'kasku/no-auth') return 'Sedang offline / belum terhubung ke server. Coba lagi sebentar.';
+      if (err?.reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(err?.message || ''))
+        return 'Google Drive API belum diaktifkan di project Firebase (lihat petunjuk setup).';
+      if (err?.status === 401) {
+        driveToken = null;
+        return 'Izin Google kedaluwarsa. Ketuk tombol lagi.';
+      }
+      return `Gagal unggah ke Drive: ${err?.message || code || 'unknown'}`;
+    }
+
+    async function uploadContactPdfFlow(contact) {
+      shareCtx.status = 'uploading';
+      shareCtx.error = '';
+      updateShareUI();
+      try {
+        // Popup izin Google harus dipanggil paling awal (langsung dari ketukan tombol)
+        const tokenPromise = getDriveToken();
+        const pdf = pendingPdf?.job?.contactId === contact.id && pendingPdf?.job?.perspective === 'recipient' ? pendingPdf : prepareContactPdf(contact, 'recipient');
+        const token = await tokenPromise;
+        const blob = await pdf.promise;
+        const me = pdfText(state.userProfile.name || 'Saya');
+        const fileName = `KasKu - Catatan ${pdfText(contact.name)} & ${me}.pdf`;
+        const res = await uploadPdfToDrive(blob, fileName, contact.drivePdf?.fileId, token);
+        contact.drivePdf = { fileId: res.fileId, link: res.link, sig: getLedgerSignature(contact), updatedAt: getCurrentTimestampStr() };
+        persistUserState();
+        if (!shareCtx || shareCtx.contactId !== contact.id) return;
+        shareCtx.link = res.link;
+        shareCtx.status = 'ready';
+      } catch (err) {
+        console.error('[KasKu] Upload Drive gagal:', err);
+        if (!shareCtx) return;
+        shareCtx.status = 'idle';
+        shareCtx.error = getDriveErrorMessage(err);
+      }
+      updateShareUI();
+    }
+
     function openPdfExportModal(contactId) {
       const contact = state.contacts.find((c) => c.id === contactId);
       if (!contact) return;
       const todayStr = new Date().toISOString().slice(0, 10);
       state.pendingPdfFileName = `${contact.name.replace(/[^A-Za-z0-9]+/g, '_')}_${todayStr}.pdf`;
-      state.pendingPdfJob = { kind: 'contact', contactId: contact.id };
+      state.pendingPdfJob = { kind: 'contact', contactId: contact.id, perspective: 'owner' };
+      const first = escapeHtml(getFirstName(contact.name));
       const overlay = document.getElementById('overlayContainer');
       overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
       overlay.innerHTML = `
+        <div onclick="closeOverlay()" class="flex-1"></div>
         <div class="glass-strong rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up border-t">
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold">📄 Ekspor PDF</h2>
+            <h2 class="text-sm font-extrabold">📄 PDF Catatan ${escapeHtml(contact.name)}</h2>
             <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
           </div>
-          <p class="text-xs font-mono">${escapeHtml(state.pendingPdfFileName)}</p>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">PDF langsung jadi file. Ketuk <strong>Bagikan</strong> untuk kirim ke WhatsApp atau simpan ke File.</p>
-          ${renderPdfActionArea()}
+          <div class="rounded-2xl bg-white/50 dark:bg-white/5 border border-white/60 dark:border-white/10 p-3 space-y-2">
+            <p class="text-xs font-extrabold text-slate-900 dark:text-white">⬇️ Unduh untuk kamu</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">Versi kamu: kolom Diberikan / Diterima dari sisi kamu.</p>
+            <button id="pdfShareBtn" onclick="sharePendingPdf()" class="w-full py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs disabled:opacity-60">⏳ Menyiapkan PDF…</button>
+          </div>
+          <div class="rounded-2xl bg-white/50 dark:bg-white/5 border border-white/60 dark:border-white/10 p-3 space-y-2">
+            <p class="text-xs font-extrabold text-slate-900 dark:text-white">📤 Bagikan ke ${first}</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">Versi ${first} ("Kamu terima / Kamu berikan"), diunggah ke Google Drive lalu link-nya dikirim lewat WhatsApp.</p>
+            <button onclick="openShareSheet('${contact.id}', 'wa', true)" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs">💬 Kirim link PDF via WA</button>
+          </div>
         </div>
       `;
-      preparePdf({ kind: 'contact', contactId: contact.id }, state.pendingPdfFileName);
+      prepareContactPdf(contact, 'owner', state.pendingPdfFileName);
     }
 
     /* =========================================================================
@@ -4315,11 +4550,45 @@
       });
     }
 
-    function buildContactPdfSpec(contact) {
+    // perspective: 'owner' = versi kamu (Diberikan/Diterima), 'recipient' = versi kontak (Kamu terima/Kamu berikan)
+    function buildContactPdfSpec(contact, perspective = 'owner') {
       const ledger = getLedgerWithRunningBalance(contact);
       const net = getContactNetBalance(contact);
       const { given, received } = getContactBreakdown(contact);
       const me = state.userProfile.name || 'Saya';
+      const methodSuffix = (e) => (e.method && e.method !== 'Tunai / Manual' ? ` - ${e.method}` : '');
+
+      if (perspective === 'recipient') {
+        const label = (n) => `${formatRupiah(n)} ${n > 0 ? '(kamu utang)' : n < 0 ? '(kamu piutang)' : '(lunas)'}`;
+        return {
+          title: `Catatan Utang-Piutang dengan ${me}`,
+          summary: [
+            ['Untuk', contact.name],
+            ['Dicatat oleh', me],
+            ['Total kamu terima', formatRupiah(given)],
+            ['Total kamu berikan', formatRupiah(received)],
+            ['Saldo akhir', label(net)]
+          ],
+          head: ['Tanggal', 'Keterangan', 'Kamu terima', 'Kamu berikan', 'Saldo'],
+          body: ledger.map((e) => [
+            getEntryDate(e),
+            `${e.note}${methodSuffix(e)}`,
+            e.delta > 0 ? formatRupiah(e.amount) : '',
+            e.delta < 0 ? formatRupiah(e.amount) : '',
+            label(e.runningBalance)
+          ]),
+          columnStyles: { 0: { cellWidth: 82 }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right', cellWidth: 115 } },
+          notes: [
+            {
+              bold: true,
+              text: net === 0 ? 'Sudah lunas.' : net > 0 ? `Kamu masih perlu bayar ke ${me}: ${formatRupiah(net)}.` : `${me} masih perlu bayar ke kamu: ${formatRupiah(net)}.`
+            },
+            { text: `Kamu terima = uang dari ${me} ke kamu. Kamu berikan = uang dari kamu ke ${me}.` },
+            { text: `Catatan ini dibuat ${me} di aplikasi KasKu. Yuk catat keuanganmu juga di ${APP_PUBLIC_URL}` }
+          ]
+        };
+      }
+
       const saldoLabel = (n) => `${formatRupiah(n)} ${n > 0 ? '(piutang)' : n < 0 ? '(utang)' : '(lunas)'}`;
       return {
         title: `Catatan Utang-Piutang - ${contact.name}`,
@@ -4332,7 +4601,7 @@
         head: ['Tanggal', 'Keterangan', 'Diberikan', 'Diterima', 'Saldo'],
         body: ledger.map((e) => [
           getEntryDate(e),
-          `${e.note}${e.method && e.method !== 'Tunai / Manual' ? ` - ${e.method}` : ''}`,
+          `${e.note}${methodSuffix(e)}`,
           e.delta > 0 ? formatRupiah(e.amount) : '',
           e.delta < 0 ? formatRupiah(e.amount) : '',
           saldoLabel(e.runningBalance)
@@ -4445,32 +4714,40 @@
       return doc.output('blob');
     }
 
-    // Mulai buat PDF begitu lembar ekspor dibuka, supaya tombol Bagikan bisa langsung dipakai
+    // Mulai buat PDF begitu lembar dibuka, supaya tombol bisa langsung dipakai. Mengembalikan job beserta promise-nya.
     function preparePdf(job, fileName) {
       const seq = ++pdfJobSeq;
-      pendingPdf = { seq, status: 'loading', blob: null, fileName, job };
-      updatePdfActionUI();
       let spec;
       if (job.kind === 'contact') {
         const contact = state.contacts.find((c) => c.id === job.contactId);
-        if (!contact) return;
-        spec = buildContactPdfSpec(contact);
+        if (!contact) return null;
+        spec = buildContactPdfSpec(contact, job.perspective || 'owner');
       } else {
         spec = buildMonthlyPdfSpec();
       }
-      generatePdfBlob(spec)
+      const entry = { seq, status: 'loading', blob: null, fileName, job, promise: null };
+      pendingPdf = entry;
+      updatePdfActionUI();
+      entry.promise = generatePdfBlob(spec)
         .then((blob) => {
-          if (pendingPdf?.seq !== seq) return;
-          pendingPdf.blob = blob;
-          pendingPdf.status = 'ready';
-          updatePdfActionUI();
+          entry.blob = blob;
+          entry.status = 'ready';
+          if (pendingPdf === entry) updatePdfActionUI();
+          return blob;
         })
         .catch((err) => {
           console.error('[KasKu] PDF gagal dibuat:', err);
-          if (pendingPdf?.seq !== seq) return;
-          pendingPdf.status = 'failed';
-          updatePdfActionUI();
+          entry.status = 'failed';
+          if (pendingPdf === entry) updatePdfActionUI();
+          throw err;
         });
+      entry.promise.catch(() => {});
+      return entry;
+    }
+
+    function prepareContactPdf(contact, perspective, fileName) {
+      const name = fileName || `${contact.name.replace(/[^A-Za-z0-9]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`;
+      return preparePdf({ kind: 'contact', contactId: contact.id, perspective }, name);
     }
 
     function renderPdfActionArea() {
@@ -4492,8 +4769,8 @@
         dlBtn.disabled = st !== 'ready';
         dlBtn.classList.toggle('hidden', st === 'failed');
       }
-      shareBtn.textContent =
-        st === 'loading' ? '⏳ Menyiapkan PDF…' : st === 'ready' ? '📤 Bagikan / Simpan PDF' : '🖨️ Buka Jendela Cetak (cadangan)';
+      const readyLabel = pendingPdf.job?.kind === 'contact' ? '💾 Simpan PDF (versi kamu)' : '📤 Bagikan / Simpan PDF';
+      shareBtn.textContent = st === 'loading' ? '⏳ Menyiapkan PDF…' : st === 'ready' ? readyLabel : '🖨️ Buka Jendela Cetak (cadangan)';
     }
 
     async function sharePendingPdf() {
@@ -4521,6 +4798,7 @@
     }
 
     function downloadPendingPdf() {
+      if (pendingPdf?.status === 'failed') return printPendingFallback();
       if (!pendingPdf || pendingPdf.status !== 'ready') return;
       triggerBlobDownload(pendingPdf.blob, 'application/pdf', pendingPdf.fileName);
       closeOverlay();
