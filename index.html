@@ -682,7 +682,7 @@
     const UI_STATE_KEYS = [
       'activeTab', 'selectedContactId', 'txFilter', 'contactFilter', 'contactSearch', 'settingsCategoryTab',
       'reportScope', 'isAppLocked', 'pinInputBuffer', 'authTab', 'bulkDeleteMode', 'selectedLedgerIds',
-      'pendingCopyText', 'pendingPdfFileName', 'pendingPdfJob', 'walletReorderMode'
+      'pendingCopyText', 'pendingPdfFileName', 'pendingPdfJob', 'walletReorderMode', 'selectedWalletId', 'walletTxFilter'
     ];
 
     function pickUiState(src) {
@@ -1465,7 +1465,7 @@
       tabs.forEach((t) => {
         const el = document.getElementById(`nav-${t}`);
         if (!el) return;
-        const isActive = state.activeTab === t;
+        const isActive = (state.activeTab === 'walletDetail' ? 'wallets' : state.activeTab) === t;
         if (state.displayMode === 'wireframe') {
           el.className = `nav-item flex flex-col items-center justify-center gap-1 py-1 rounded-xl transition ${
             isActive
@@ -1556,6 +1556,8 @@
           } else {
             container.innerHTML = renderDebtsListScreen();
           }
+        } else if (state.activeTab === 'walletDetail') {
+          container.innerHTML = renderWalletDetailScreen();
         } else if (state.activeTab === 'wallets') {
           container.innerHTML = renderWalletsScreen();
         } else if (state.activeTab === 'account') {
@@ -1701,7 +1703,8 @@
       `;
     }
 
-    function renderTransactionItemCard(tx) {
+    // walletIds (opsional): tampilkan nominal sebagai masuk/keluar relatif terhadap dompet tsb
+    function renderTransactionItemCard(tx, walletIds = null) {
       let icon = '💸';
       let iconBg = 'bg-rose-500/10 text-rose-600 dark:text-rose-400';
       let amountClass = 'text-rose-600 dark:text-rose-400';
@@ -1723,6 +1726,11 @@
         iconBg = 'bg-blue-600/10 text-blue-700 dark:text-blue-300';
         amountClass = isIn ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400';
         sign = isIn ? '+' : '-';
+      }
+      if (walletIds) {
+        const d = getTxDeltaForWallets(tx, walletIds);
+        sign = d > 0 ? '+' : d < 0 ? '-' : '';
+        amountClass = d > 0 ? 'text-emerald-600 dark:text-emerald-400' : d < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400';
       }
       let iconStyle = '';
       if (tx.type === 'expense' || tx.type === 'income') {
@@ -2345,6 +2353,163 @@
       `;
     }
 
+    /* =========================================================================
+       DETAIL DOMPET: riwayat transaksi dompet ini + catat langsung dari sini
+       ========================================================================= */
+    function openWalletDetail(walletId) {
+      if (!state.wallets.some((w) => w.id === walletId)) return;
+      state.selectedWalletId = walletId;
+      state.walletTxFilter = 'all';
+      state.activeTab = 'walletDetail';
+      closeOverlay();
+      render();
+      const sc = document.getElementById('screenContent');
+      if (sc) sc.scrollTop = 0;
+    }
+
+    // Dompet yang dihitung: dompet itu sendiri + kantongnya (kalau dompet induk)
+    function getWalletScopeIds(walletId) {
+      return [walletId, ...getWalletPockets(walletId).map((p) => p.id)];
+    }
+
+    // Pengaruh transaksi ke dompet ini (positif = masuk, negatif = keluar). Transfer antar kantong sendiri = 0.
+    function getTxDeltaForWallets(tx, ids) {
+      normalizeTx(tx);
+      return getTxWalletEffects(tx).reduce((sum, [wid, d]) => (ids.includes(wid) ? sum + d : sum), 0);
+    }
+
+    function txTouchesWallets(tx, ids) {
+      normalizeTx(tx);
+      return getTxWalletEffects(tx).some(([wid]) => ids.includes(wid));
+    }
+
+    function renderWalletDetailScreen() {
+      const wallet = state.wallets.find((w) => w.id === state.selectedWalletId);
+      if (!wallet) {
+        state.activeTab = 'wallets';
+        return renderWalletsScreen();
+      }
+      const parent = getWalletParent(wallet);
+      const pockets = getWalletPockets(wallet.id);
+      const ids = getWalletScopeIds(wallet.id);
+      const total = getWalletTotalWithPockets(wallet);
+      const allTx = state.transactions.filter((t) => txTouchesWallets(t, ids));
+      const monthTx = allTx.filter((t) => String(t.timestamp || '').startsWith(state.selectedMonth));
+      let inSum = 0;
+      let outSum = 0;
+      monthTx.forEach((t) => {
+        const d = getTxDeltaForWallets(t, ids);
+        if (d > 0) inSum += d;
+        else outSum -= d;
+      });
+      const filter = state.walletTxFilter || 'all';
+      const shown = monthTx.filter((t) => {
+        const d = getTxDeltaForWallets(t, ids);
+        return filter === 'all' || (filter === 'in' && d > 0) || (filter === 'out' && d < 0);
+      });
+      const quick = [
+        ['expense', '💸', 'Pengeluaran'],
+        ['income', '💰', 'Pemasukan'],
+        ['transfer', '⇄', 'Transfer'],
+        ['debt', '📒', 'Utang/Piutang']
+      ];
+
+      return `
+        <div class="space-y-3.5">
+          <div class="flex items-center justify-between pt-1 gap-2">
+            <button onclick="${parent ? `openWalletDetail('${parent.id}')` : "switchTab('wallets')"}" class="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-indigo-600 py-1">← ${parent ? escapeHtml(parent.name) : 'Dompet'}</button>
+            <button onclick="openAdjustWalletModal('${wallet.id}')" class="wf-card px-2.5 py-1 rounded-xl glass border border-slate-200 dark:border-slate-800 text-[11px] font-bold">✎ Ubah ${parent ? 'Kantong' : 'Dompet'}</button>
+          </div>
+
+          <div class="wf-hero hero-glass relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4 shadow-md shadow-blue-900/25">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                ${renderWalletIcon(wallet, 'w-11 h-11', 'text-xs')}
+                <div class="min-w-0">
+                  <h1 class="text-base font-extrabold tracking-tight truncate">${escapeHtml(wallet.name)}</h1>
+                  <p class="text-[11px] text-blue-100 truncate">${parent ? `Kantong di ${escapeHtml(parent.name)}` : `${wallet.group}${pockets.length ? ` • ${pockets.length} kantong` : ''}`}</p>
+                </div>
+              </div>
+              ${renderBalanceEye()}
+            </div>
+            <div class="mt-3 pt-3 border-t border-white/15">
+              <p class="text-[10px] text-blue-100">Saldo${pockets.length ? ' total (termasuk kantong)' : ''}</p>
+              <p class="text-2xl font-extrabold tracking-tight">${sens(formatRupiahSigned(total))}</p>
+              ${pockets.length ? `<p class="text-[10px] text-blue-100 mt-0.5">Saldo utama ${sens(formatRupiahSigned(wallet.balance))}</p>` : ''}
+            </div>
+          </div>
+
+          ${
+            pockets.length
+              ? `<div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  ${pockets
+                    .map(
+                      (p) => `<button onclick="openWalletDetail('${p.id}')" class="shrink-0 flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-2xl glass border text-left">
+                        ${renderWalletIcon(p, 'w-7 h-7', 'text-[9px]')}
+                        <span><span class="block text-[11px] font-bold text-slate-800 dark:text-slate-100">${escapeHtml(p.name)}</span><span class="block text-[10px] text-slate-500 dark:text-slate-400">${sens(formatRupiahSigned(p.balance))}</span></span>
+                      </button>`
+                    )
+                    .join('')}
+                </div>`
+              : ''
+          }
+
+          <div class="grid grid-cols-4 gap-1.5">
+            ${quick
+              .map(
+                ([type, icon, label]) => `<button onclick="openInputSheet('${type}', null, '', { walletId: '${wallet.id}' })" class="wf-card glass border rounded-2xl py-2.5 flex flex-col items-center gap-1 active:scale-95 transition">
+                  <span class="text-base">${icon}</span><span class="text-[10px] font-bold text-slate-700 dark:text-slate-200 leading-tight text-center">${label}</span>
+                </button>`
+              )
+              .join('')}
+          </div>
+
+          <div class="wf-card glass rounded-2xl p-2 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+            <button onclick="shiftSelectedMonth(-1)" class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center">◀</button>
+            <div class="text-center">
+              <p class="text-xs font-extrabold text-slate-900 dark:text-white">📅 ${formatMonthYearLabel(state.selectedMonth)}</p>
+              <p class="text-[10px] text-slate-400 dark:text-slate-500">${monthTx.length} transaksi di dompet ini</p>
+            </div>
+            <button onclick="shiftSelectedMonth(1)" class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center">▶</button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1 bg-slate-900/5 dark:bg-white/5 p-1 rounded-2xl">
+            ${[
+              ['all', 'Semua', ''],
+              ['in', 'Masuk', `+${sens(formatRupiah(inSum))}`],
+              ['out', 'Keluar', `-${sens(formatRupiah(outSum))}`]
+            ]
+              .map(
+                ([id, label, sub]) => `<button onclick="state.walletTxFilter='${id}'; render()" class="py-1.5 rounded-xl text-[11px] font-bold transition ${filter === id ? 'bg-white dark:bg-blue-600 text-blue-700 dark:text-white shadow-md' : 'text-slate-500 dark:text-slate-400'}">
+                  ${label}${sub ? `<span class="block text-[9px] font-semibold ${id === 'in' ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}">${sub}</span>` : ''}
+                </button>`
+              )
+              .join('')}
+          </div>
+
+          <div class="space-y-2">
+            ${
+              shown.length
+                ? shown.map((tx) => renderTransactionItemCard(tx, ids)).join('')
+                : `<div class="wf-card glass rounded-2xl p-6 text-center border border-slate-200 dark:border-slate-800 space-y-1">
+                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Belum ada transaksi ${escapeHtml(wallet.name)} di ${formatMonthYearLabel(state.selectedMonth)}</p>
+                    <p class="text-[10px] text-slate-400">Pakai tombol di atas untuk mencatat langsung dari dompet ini.</p>
+                  </div>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function swapTransferWallets() {
+      const a = document.getElementById('inpFromWallet');
+      const b = document.getElementById('inpToWallet');
+      if (!a || !b) return;
+      const tmp = a.value;
+      a.value = b.value;
+      b.value = tmp;
+    }
+
     function renderWalletsScreen() {
       const { totalWallets } = getTotals();
       const groups = ['Cash', 'Bank', 'E-Wallet'];
@@ -2356,7 +2521,7 @@
 
       const renderPocketRow = (p) => `
         <div data-wid="${p.id}" data-scope="p:${p.parentId}" class="flex items-center justify-between gap-2 pl-2 pr-1 py-1.5 rounded-xl bg-white/40 dark:bg-white/5 border border-white/60 dark:border-white/10">
-          <div class="flex items-center gap-2 min-w-0">
+          <div class="flex items-center gap-2 min-w-0 flex-1 ${reorder ? '' : 'cursor-pointer'}" ${reorder ? '' : `onclick="openWalletDetail('${p.id}')"`}>
             ${handle(p.id)}
             ${renderWalletIcon(p, 'w-7 h-7', 'text-[9px]')}
             <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(p.name)}</span>
@@ -2373,7 +2538,7 @@
         return `
           <div data-wid="${w.id}" data-scope="g:${w.group}" class="wf-card glass p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2">
             <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5 min-w-0">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1 ${reorder ? '' : 'cursor-pointer'}" ${reorder ? '' : `onclick="openWalletDetail('${w.id}')"`}>
                 ${handle(w.id)}
                 ${renderWalletIcon(w, 'w-10 h-10')}
                 <div class="min-w-0">
@@ -2382,7 +2547,7 @@
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
-                <span class="text-xs font-extrabold ${total < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${sens(formatRupiahSigned(total))}</span>
+                <span ${reorder ? '' : `onclick="openWalletDetail('${w.id}')"`} class="cursor-pointer text-xs font-extrabold ${total < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${sens(formatRupiahSigned(total))}</span>
                 ${reorder ? '' : `<button onclick="openAdjustWalletModal('${w.id}')" class="px-2 py-1 rounded-lg bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold">Ubah</button>`}
               </div>
             </div>
@@ -3667,10 +3832,13 @@
       editTxId: ''
     };
 
-    function openInputSheet(defaultType = 'expense', contactId = null, editTxId = '') {
+    function openInputSheet(defaultType = 'expense', contactId = null, editTxId = '', opts = {}) {
       const editing = editTxId ? state.transactions.find((t) => t.id === editTxId) : null;
       if (editing) normalizeTx(editing);
       inputSheetState.editTxId = editing ? editing.id : '';
+      // Dibuka dari halaman detail dompet (termasuk tombol + Catat) → dompet itu otomatis terpilih
+      const fromDetail = state.activeTab === 'walletDetail' ? state.selectedWalletId : '';
+      inputSheetState.presetWalletId = editing ? '' : opts.walletId || fromDetail || '';
       inputSheetState.type = editing ? editing.type : defaultType;
       inputSheetState.calcDisplay = editing ? String(Math.round(editing.amount)) : '0';
       inputSheetState.calcPrevValue = null;
@@ -3822,7 +3990,7 @@
             </div>
             <div>
               <label for="inpWallet" class="block text-[10px] font-bold text-slate-500 mb-1">${t === 'expense' ? 'Sumber Dompet' : 'Dompet Tujuan'}</label>
-              <select id="inpWallet" class="${selectCls}">${buildWalletOptions(false, editing?.walletId || 'tunai')}</select>
+              <select id="inpWallet" class="${selectCls}">${buildWalletOptions(false, editing?.walletId || inputSheetState.presetWalletId || 'tunai')}</select>
             </div>
           </div>
           ${
@@ -3835,15 +4003,19 @@
           }
         `;
       } else if (t === 'transfer') {
+        const preset = inputSheetState.presetWalletId;
+        const fromSel = editing?.fromWalletId || preset || state.wallets[0]?.id || '';
+        const toSel = editing?.toWalletId || state.wallets.find((w) => w.id !== fromSel)?.id || '';
         dynamicFieldsHtml = `
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-[1fr_auto_1fr] gap-1.5 items-end">
             <div>
               <label for="inpFromWallet" class="block text-[10px] font-bold text-slate-500 mb-1">Dari Dompet</label>
-              <select id="inpFromWallet" class="${selectCls}">${buildWalletOptions(false, editing?.fromWalletId || 'bca')}</select>
+              <select id="inpFromWallet" class="${selectCls}">${buildWalletOptions(false, fromSel)}</select>
             </div>
+            <button type="button" onclick="swapTransferWallets()" aria-label="Tukar asal dan tujuan" class="h-9 w-9 rounded-xl bg-blue-600/10 text-blue-700 dark:text-blue-300 font-extrabold">⇄</button>
             <div>
               <label for="inpToWallet" class="block text-[10px] font-bold text-slate-500 mb-1">Ke Dompet</label>
-              <select id="inpToWallet" class="${selectCls}">${buildWalletOptions(false, editing?.toWalletId || 'gopay')}</select>
+              <select id="inpToWallet" class="${selectCls}">${buildWalletOptions(false, toSel)}</select>
             </div>
           </div>
         `;
@@ -3876,7 +4048,7 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label for="inpDebtWallet" class="block text-[10px] font-bold text-slate-500 mb-1">Sinkron Dompet</label>
-              <select id="inpDebtWallet" class="${selectCls}">${buildWalletOptions(true, editing?.walletId || 'tunai')}</select>
+              <select id="inpDebtWallet" class="${selectCls}">${buildWalletOptions(true, editing?.walletId || inputSheetState.presetWalletId || 'tunai')}</select>
             </div>
             <div>
               <label for="inpDebtMethod" class="block text-[10px] font-bold text-slate-500 mb-1">Metode</label>
@@ -4028,7 +4200,7 @@
       inputSheetState.editTxId = '';
       persistUserState();
       closeOverlay();
-      if (t === 'debt' && !editing) openContactProfile(contact.id);
+      if (t === 'debt' && !editing && state.activeTab !== 'walletDetail') openContactProfile(contact.id);
       else render();
       showToast(editing ? 'Transaksi diperbarui' : t === 'debt' ? 'Dicatat ke catatan utang-piutang' : 'Transaksi tersimpan', '✓');
     }
