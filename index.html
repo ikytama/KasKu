@@ -1179,25 +1179,48 @@
       render();
     }
 
+    // Semua nominal disimpan & dihitung sampai 2 angka di belakang koma (sen)
+    function round2(n) {
+      return Math.round((Number(n) || 0) * 100 + Number.EPSILON * 100) / 100;
+    }
+
+    function groupThousands(intStr) {
+      return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    // Rp 1.234.567,89 (format Indonesia, selalu 2 desimal)
     function formatRupiah(num) {
-      const abs = Math.abs(Math.round(num || 0));
-      return 'Rp ' + abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const [i, d] = Math.abs(round2(num)).toFixed(2).split('.');
+      return `Rp ${groupThousands(i)},${d}`;
     }
 
     function formatRupiahSigned(num) {
-      const n = Math.round(num || 0);
+      const n = round2(num);
       return (n < 0 ? '-' : '') + formatRupiah(n);
     }
 
+    // Isian nominal: titik = ribuan, koma = desimal (maks. 2 angka).
+    // Kalau diberi angka (mis. saldo 1234.5), diubah ke tulisan isian "1.234,5".
     function formatInputThousands(val) {
-      const digits = String(val).replace(/\D/g, '');
-      if (!digits) return '';
-      return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      if (typeof val === 'number') {
+        if (!val) return '0';
+        const [i, d] = Math.abs(round2(val)).toFixed(2).split('.');
+        const dec = d.replace(/0+$/, '');
+        return groupThousands(i) + (dec ? ',' + d : '');
+      }
+      let str = String(val ?? '').replace(/[^\d,]/g, '');
+      const firstComma = str.indexOf(',');
+      let intPart = firstComma >= 0 ? str.slice(0, firstComma) : str;
+      let decPart = firstComma >= 0 ? str.slice(firstComma + 1).replace(/,/g, '').slice(0, 2) : null;
+      intPart = intPart.replace(/^0+(?=\d)/, '');
+      if (!intPart && decPart === null) return '';
+      return groupThousands(intPart || '0') + (decPart !== null ? ',' + decPart : '');
     }
 
     function parseFormattedNumber(str) {
-      const digits = String(str || '').replace(/\D/g, '');
-      return digits ? parseInt(digits, 10) : 0;
+      if (typeof str === 'number') return round2(str);
+      const clean = String(str || '').replace(/\./g, '').replace(/[^\d,]/g, '').replace(',', '.');
+      return clean ? round2(parseFloat(clean)) : 0;
     }
 
     function getCurrentTimestampStr() {
@@ -1236,7 +1259,7 @@
         .sort((a, b) => getEntryDate(a).localeCompare(getEntryDate(b)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
         .map((e) => {
           const delta = (LEDGER_SIGN[e.kind] || 0) * (Number(e.amount) || 0);
-          running += delta;
+          running = round2(running + delta);
           return { ...e, delta, runningBalance: running };
         });
     }
@@ -1264,9 +1287,9 @@
     }
 
     function getContactNetBalance(contact) {
-      return (contact.entries || []).reduce((acc, entry) => {
-        return acc + (LEDGER_SIGN[entry.kind] || 0) * (Number(entry.amount) || 0);
-      }, 0);
+      return round2(
+        (contact.entries || []).reduce((acc, entry) => acc + (LEDGER_SIGN[entry.kind] || 0) * (Number(entry.amount) || 0), 0)
+      );
     }
 
     function getTotals() {
@@ -1628,7 +1651,25 @@
           byCat[c] = (byCat[c] || 0) + (Number(t.amount) || 0);
         }
       });
-      return { income, expense, byCat, txCount: txs.length, daysLogged: days.size };
+      // Sisa saldo awal bulan = total saldo dompet sekarang dikurangi semua mutasi sejak awal bulan itu
+      const carryOver = getOpeningBalance(ym);
+      const flow = txs.reduce((sum, t) => sum + getTxWalletEffects(normalizeTx(t)).reduce((a, [wid, d]) => (wid && wid !== 'none' && state.wallets.some((w) => w.id === wid) ? a + d : a), 0), 0);
+      const closing = round2(carryOver + flow);
+      // Pergerakan saldo yang bukan pemasukan/pengeluaran (mis. utang-piutang lewat dompet)
+      const otherFlow = round2(closing - carryOver - income + expense);
+      return { income, expense, byCat, txCount: txs.length, daysLogged: days.size, carryOver, closing, otherFlow };
+    }
+
+    function getOpeningBalance(ym) {
+      const start = `${ym}-01 00:00`;
+      let total = state.wallets.reduce((s, w) => s + (Number(w.balance) || 0), 0);
+      state.transactions.forEach((t) => {
+        if (String(t.timestamp || '') < start) return;
+        getTxWalletEffects(normalizeTx(t)).forEach(([wid, d]) => {
+          if (wid && wid !== 'none' && state.wallets.some((w) => w.id === wid)) total -= d;
+        });
+      });
+      return round2(total);
     }
 
     // Berapa hari dari bulan ini yang sudah lewat (bulan lalu = penuh, bulan depan = 0)
@@ -1836,13 +1877,30 @@
         </div>`;
     }
 
+    // Sisa saldo awal + pemasukan − pengeluaran ± lainnya = sisa saldo akhir (sama dengan total dompet)
+    function renderMonthReconciliation(st, ym) {
+      const isCurrent = ym === getCurrentTimestampStr().slice(0, 7);
+      const row = (label, val, cls = 'text-slate-700 dark:text-slate-200') =>
+        `<div class="flex items-center justify-between"><span class="text-slate-500 dark:text-slate-400">${label}</span><span class="font-bold ${cls}">${sens(val)}</span></div>`;
+      return `
+        <div class="wf-card glass rounded-2xl border px-3 py-2.5 text-[11px] space-y-1">
+          ${row(`Sisa saldo dari ${formatMonthYearLabel(shiftYm(ym, -1)).split(' ')[0]}`, formatRupiahSigned(st.carryOver))}
+          ${row('+ Pemasukan', formatRupiah(st.income), 'text-emerald-600 dark:text-emerald-400')}
+          ${row('− Pengeluaran', formatRupiah(st.expense), 'text-rose-600 dark:text-rose-400')}
+          ${round2(st.otherFlow) ? row('± Utang-piutang & lainnya', formatRupiahSigned(st.otherFlow)) : ''}
+          <div class="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-white/10">
+            <span class="font-bold text-slate-700 dark:text-slate-200">${isCurrent ? 'Sisa saldo saat ini' : 'Sisa saldo akhir bulan'}</span>
+            <span class="font-extrabold ${st.closing >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${sens(formatRupiahSigned(st.closing))}</span>
+          </div>
+        </div>`;
+    }
+
     function renderHomeScreen() {
       const { totalWallets, netWorth } = getTotals();
       const { greeting, dateLabel } = getDynamicGreetingAndDate();
       const userFirstName = (state.userProfile?.name || 'Pengguna').trim().split(/\s+/)[0];
       const ym = state.selectedMonth;
       const st = getMonthStats(ym);
-      const diff = st.income - st.expense;
       const due = getDueBills();
       const upcoming = due.length
         ? due
@@ -1896,7 +1954,8 @@
                 <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Pemasukan</span>
                 <span class="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold">↙</span>
               </div>
-              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${sens(formatRupiah(st.income))}</p>
+              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${sens(formatRupiahSigned(st.income + st.carryOver))}</p>
+              <p class="text-[9px] text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">termasuk sisa saldo ${sens(formatRupiahSigned(st.carryOver))}</p>
             </button>
             <button onclick="state.txFilter='expense'; switchTab('transactions')" class="wf-card text-left glass p-3 rounded-2xl border hover:border-rose-400 transition">
               <div class="flex items-center justify-between">
@@ -1906,10 +1965,7 @@
               <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${sens(formatRupiah(st.expense))}</p>
             </button>
           </div>
-          <div class="flex items-center justify-between px-1 -mt-2 text-[11px]">
-            <span class="text-slate-500 dark:text-slate-400">Selisih bulan ini</span>
-            <span class="font-extrabold ${diff >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${sens(formatRupiahSigned(diff))}</span>
-          </div>
+          ${renderMonthReconciliation(st, ym)}
 
           <div>
             ${section('🔔 Pengingat Tagihan & Langganan', `<button onclick="switchTab('bills')" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Kelola</button>`)}
@@ -1937,7 +1993,7 @@
             ${section('✨ Insight Otomatis')}
             <div class="space-y-2">
               ${insights
-                .map((i) => `<div class="rounded-2xl border p-3 flex items-start gap-2.5 ${toneCls[i.tone] || toneCls.slate}"><span class="text-base leading-none mt-0.5">${i.icon}</span><p class="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">${escapeHtml(hideBalance ? i.text.replace(/Rp [\d.]+/g, 'Rp •••') : i.text)}</p></div>`)
+                .map((i) => `<div class="rounded-2xl border p-3 flex items-start gap-2.5 ${toneCls[i.tone] || toneCls.slate}"><span class="text-base leading-none mt-0.5">${i.icon}</span><p class="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">${escapeHtml(hideBalance ? i.text.replace(/Rp [\d.,]+/g, 'Rp •••') : i.text)}</p></div>`)
                 .join('') || '<div class="wf-card glass rounded-2xl p-4 text-center border text-[11px] text-slate-500">Belum ada insight untuk bulan ini.</div>'}
             </div>
           </div>
@@ -2080,7 +2136,7 @@
       getTxWalletEffects(tx).forEach(([walletId, delta]) => {
         if (!walletId || walletId === 'none') return;
         const w = state.wallets.find((x) => x.id === walletId);
-        if (w) w.balance = (Number(w.balance) || 0) + delta * direction;
+        if (w) w.balance = round2((Number(w.balance) || 0) + delta * direction);
       });
     }
 
@@ -2246,9 +2302,25 @@
 
     function renderTransactionsScreen() {
       const monthTx = state.transactions.filter((t) => String(t.timestamp || '').startsWith(state.selectedMonth));
-      const monthlyIncome = monthTx.filter((t) => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
-      const monthlyExpense = monthTx.filter((t) => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
-      const monthlyDiff = monthlyIncome - monthlyExpense;
+      const mst = getMonthStats(state.selectedMonth);
+      const monthlyIncome = mst.income + mst.carryOver;
+      const monthlyExpense = mst.expense;
+      const monthlyDiff = mst.closing;
+      const showCarry = state.txFilter === 'all' || state.txFilter === 'income';
+      const carryRow = `
+        <div class="wf-card w-full p-3 rounded-2xl border border-dashed border-emerald-300/70 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-base shrink-0">💼</div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 dark:text-slate-100">Sisa Saldo ${formatMonthYearLabel(shiftYm(state.selectedMonth, -1))}</p>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400">Otomatis dari total saldo semua dompet</p>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">${mst.carryOver >= 0 ? '+' : '-'}${formatRupiah(mst.carryOver)}</p>
+            <p class="text-[9px] text-slate-400 mt-0.5">${state.selectedMonth}-01 00:00</p>
+          </div>
+        </div>`;
 
       const filtered = monthTx.filter((t) => state.txFilter === 'all' || t.type === state.txFilter);
       const filters = [
@@ -2296,7 +2368,7 @@
               <p class="text-[11px] font-extrabold text-rose-900 dark:text-rose-200 mt-0.5 truncate">${formatRupiah(monthlyExpense)}</p>
             </div>
             <div class="wf-card glass border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5">
-              <p class="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400">Selisih</p>
+              <p class="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400">Sisa Saldo</p>
               <p class="text-[11px] font-extrabold ${monthlyDiff >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600 dark:text-rose-400'} mt-0.5 truncate">
                 ${monthlyDiff >= 0 ? '+' : '-'}${formatRupiah(monthlyDiff)}
               </p>
@@ -2331,6 +2403,7 @@
                     <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Belum ada mutasi pada bulan ${formatMonthYearLabel(state.selectedMonth)}</p>
                   </div>`
             }
+            ${showCarry ? carryRow : ''}
           </div>
         </div>
       `;
@@ -3313,7 +3386,7 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label for="billAmount" class="${lbl}">Nominal (Rp)</label>
-              <input id="billAmount" type="text" inputmode="numeric" value="${base.amount ? formatInputThousands(base.amount) : ''}" placeholder="350.000" oninput="this.value = formatInputThousands(this.value)" class="${inp}" />
+              <input id="billAmount" type="text" inputmode="decimal" value="${base.amount ? formatInputThousands(base.amount) : ''}" placeholder="350.000 atau 54.990,50" oninput="this.value = formatInputThousands(this.value)" class="${inp}" />
             </div>
             <div>
               <label for="billCategory" class="${lbl}">Kategori</label>
@@ -3455,7 +3528,7 @@
           <p class="text-[11px] text-slate-500 dark:text-slate-400">Jatuh tempo ${formatDateLabel(bill.nextDue)}. Setelah dicatat, jatuh tempo maju ke ${formatDateLabel(advanceBillDate(bill))} dan tercatat sebagai ${isIncome ? 'pemasukan' : 'pengeluaran'} "${escapeHtml(bill.category)}".</p>
           <div class="bg-white/40 dark:bg-slate-950/40 rounded-2xl p-3 border border-white/60 dark:border-white/10">
             <label for="payAmount" class="text-[10px] font-bold text-slate-400">Nominal (bisa diubah kalau tagihan bulan ini beda)</label>
-            <input id="payAmount" type="text" inputmode="numeric" value="${formatInputThousands(bill.amount)}" oninput="this.value = formatInputThousands(this.value)" class="w-full bg-transparent text-lg font-extrabold focus:outline-none" />
+            <input id="payAmount" type="text" inputmode="decimal" value="${formatInputThousands(bill.amount)}" oninput="this.value = formatInputThousands(this.value)" class="w-full bg-transparent text-lg font-extrabold focus:outline-none" />
           </div>
           <div class="grid grid-cols-2 gap-2">
             <select id="payWallet" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(false, bill.walletId)}</select>
@@ -4513,7 +4586,7 @@
       const fromDetail = state.activeTab === 'walletDetail' ? state.selectedWalletId : '';
       inputSheetState.presetWalletId = editing ? '' : opts.walletId || fromDetail || '';
       inputSheetState.type = editing ? editing.type : defaultType;
-      inputSheetState.calcDisplay = editing ? String(Math.round(editing.amount)) : '0';
+      inputSheetState.calcDisplay = editing ? String(round2(editing.amount)) : '0';
       inputSheetState.calcPrevValue = null;
       inputSheetState.calcOperator = null;
       inputSheetState.calcWaitingNext = false;
@@ -4579,9 +4652,25 @@
         }
         return;
       }
+      if (key === ',') {
+        if (calcWaitingNext) {
+          calcDisplay = '0.';
+          inputSheetState.calcWaitingNext = false;
+        } else if (!calcDisplay.includes('.')) {
+          calcDisplay += '.';
+        }
+        inputSheetState.calcDisplay = calcDisplay;
+        updateCalcUI();
+        return;
+      }
+      const decimals = calcDisplay.includes('.') ? calcDisplay.split('.')[1].length : -1;
       if (calcWaitingNext) {
         calcDisplay = key === '000' ? '0' : key;
         inputSheetState.calcWaitingNext = false;
+      } else if (decimals >= 0) {
+        // Maksimal 2 angka di belakang koma
+        const room = 2 - decimals;
+        if (room > 0) calcDisplay += (key === '000' ? '0' : key).slice(0, room);
       } else {
         if (calcDisplay === '0') calcDisplay = key === '000' ? '0' : key;
         else if (calcDisplay.length < 12) calcDisplay += key;
@@ -4591,11 +4680,17 @@
     }
 
     function computeCalc(a, b, op) {
-      if (op === '+') return Math.round(a + b);
-      if (op === '-') return Math.round(Math.max(0, a - b));
-      if (op === '×') return Math.round(a * b);
-      if (op === '÷') return b !== 0 ? Math.round(a / b) : Math.round(a);
-      return Math.round(a);
+      if (op === '+') return round2(a + b);
+      if (op === '-') return round2(Math.max(0, a - b));
+      if (op === '×') return round2(a * b);
+      if (op === '÷') return b !== 0 ? round2(a / b) : round2(a);
+      return round2(a);
+    }
+
+    // Tampilkan angka kalkulator persis seperti diketik (mis. "12.500,5")
+    function formatCalcDisplay(str) {
+      const [i, d] = String(str || '0').split('.');
+      return `Rp ${groupThousands(String(Math.abs(parseInt(i || '0', 10) || 0)))}${d !== undefined ? ',' + d : ''}`;
     }
 
     function getEvaluatedCalcAmount() {
@@ -4604,7 +4699,7 @@
       if (calcOperator && calcPrevValue !== null && !calcWaitingNext) {
         return computeCalc(calcPrevValue, currentVal, calcOperator);
       }
-      return Math.round(currentVal);
+      return round2(currentVal);
     }
 
     function updateCalcUI() {
@@ -4615,7 +4710,7 @@
       if (exprEl) {
         exprEl.textContent = calcOperator && calcPrevValue !== null ? `${formatRupiah(calcPrevValue)} ${calcOperator}` : 'Kalkulator Nominal';
       }
-      valEl.textContent = formatRupiah(parseFloat(calcDisplay) || 0);
+      valEl.textContent = formatCalcDisplay(calcDisplay);
     }
 
     /* ---- Tambah cepat dari dalam form: kategori, sub kategori, kontak ---- */
@@ -4859,7 +4954,8 @@
         { label: '2', key: '2', style: 'bg-white/70 dark:bg-white/5 font-bold' },
         { label: '3', key: '3', style: 'bg-white/70 dark:bg-white/5 font-bold' },
         { label: '=', key: '=', style: 'bg-blue-600 text-white font-extrabold' },
-        { label: '0', key: '0', style: 'col-span-2 bg-white/70 dark:bg-white/5 font-bold' },
+        { label: '0', key: '0', style: 'bg-white/70 dark:bg-white/5 font-bold' },
+        { label: ',', key: ',', style: 'bg-white/70 dark:bg-white/5 font-extrabold' },
         { label: '000', key: '000', style: 'col-span-2 bg-slate-900/5 dark:bg-white/10 font-bold' }
       ];
       const typeLabel = typeTabs.find((x) => x.id === t)?.label || '';
@@ -4882,7 +4978,7 @@
           <div class="bg-white/40 dark:bg-slate-950/40 rounded-2xl p-2.5 border border-white/60 dark:border-white/10">
             <div class="flex items-center justify-between px-1 pb-1.5">
               <span id="calcExpressionLabel" class="text-[10px] font-bold text-slate-400">Kalkulator Nominal</span>
-              <span id="calcMainValueLabel" class="text-lg font-extrabold text-slate-900 dark:text-white">${formatRupiah(parseFloat(inputSheetState.calcDisplay) || 0)}</span>
+              <span id="calcMainValueLabel" class="text-lg font-extrabold text-slate-900 dark:text-white">${formatCalcDisplay(inputSheetState.calcDisplay)}</span>
             </div>
             <div class="grid grid-cols-4 gap-1">
               ${calcButtons.map((btn) => `<button type="button" onclick="handleCalcKey('${btn.key}')" class="${btn.style} h-9 rounded-xl border border-white/50 dark:border-white/5 text-xs active:scale-95 transition">${btn.label}</button>`).join('')}
@@ -5028,7 +5124,7 @@
                 <span class="text-[10px] font-bold text-emerald-600">Lunas (${formatRupiah(absNet)})</span>
               </label>
             </div>
-            <input id="settleAmountInput" type="text" inputmode="numeric" value="${absNet > 0 ? formatInputThousands(absNet) : ''}" oninput="this.value = formatInputThousands(this.value)" class="w-full bg-transparent text-lg font-extrabold focus:outline-none" />
+            <input id="settleAmountInput" type="text" inputmode="decimal" value="${absNet > 0 ? formatInputThousands(absNet) : ''}" oninput="this.value = formatInputThousands(this.value)" class="w-full bg-transparent text-lg font-extrabold focus:outline-none" />
           </div>
           <div class="grid grid-cols-2 gap-2">
             <select id="settleMethod" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildPaymentMethodOptions('Tunai / Manual')}</select>
@@ -5132,7 +5228,7 @@
     let driveTokenExp = 0;
 
     function rpTight(n) {
-      return formatRupiah(n).replace('Rp ', 'Rp');
+      return formatRupiah(n).replace('Rp ', 'Rp').replace(/,00$/, '');
     }
 
     function getFirstName(name) {
@@ -5995,8 +6091,9 @@
             <input id="adjustNameInput" type="text" maxlength="40" value="${escapeHtml(wallet?.name || '')}" placeholder="${isPocket ? 'Contoh: Dana Darurat, Liburan' : 'Contoh: Jago, BNI, Blu'}" oninput="refreshWalletIconPreview()" class="glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white" />
           </div>
           <div>
-            <label for="adjustBalanceInput" class="block text-[10px] font-bold text-slate-500 mb-1">${isNew ? 'Saldo Awal (Rp)' : pockets.length ? 'Koreksi Saldo Utama (di luar kantong)' : 'Koreksi Saldo (Rp)'}</label>
-            <input id="adjustBalanceInput" type="text" inputmode="numeric" value="${formatInputThousands(Math.max(0, wallet?.balance || 0)) || '0'}" oninput="this.value = formatInputThousands(this.value)" class="glass-input border w-full rounded-xl px-3 py-2 text-lg font-extrabold text-slate-900 dark:text-white" />
+            <label for="adjustBalanceInput" class="block text-[10px] font-bold text-slate-500 mb-1">${isNew ? 'Saldo Awal (Rp)' : pockets.length ? 'Saldo Utama Sekarang (di luar kantong)' : 'Saldo Sekarang (Rp)'}</label>
+            <input id="adjustBalanceInput" type="text" inputmode="decimal" data-initial="${formatInputThousands(Math.max(0, wallet?.balance || 0)) || '0'}" value="${formatInputThousands(Math.max(0, wallet?.balance || 0)) || '0'}" oninput="this.value = formatInputThousands(this.value); refreshBalanceDiffHint()" class="glass-input border w-full rounded-xl px-3 py-2 text-lg font-extrabold text-slate-900 dark:text-white" />
+            ${isNew ? '' : `<p id="balanceDiffHint" class="hidden mt-1 text-[10px] font-semibold"></p>`}
           </div>
 
           ${
@@ -6128,6 +6225,55 @@
       reader.readAsDataURL(file);
     }
 
+    const BALANCE_DIFF_CATEGORY = 'Selisih Saldo';
+
+    function ensureBalanceDiffCategory(type) {
+      const list = type === 'income' ? state.incomeCategories : state.expenseCategories;
+      if (!list.some((c) => c.name === BALANCE_DIFF_CATEGORY)) {
+        list.push({ id: `cat-selisih-${type}`, name: BALANCE_DIFF_CATEGORY, icon: '⚖️', color: '#475569', ...(type === 'expense' ? { subs: [] } : {}) });
+      }
+    }
+
+    function recordBalanceDifference(wallet, delta) {
+      const type = delta > 0 ? 'income' : 'expense';
+      ensureBalanceDiffCategory(type);
+      const tx = {
+        id: 'tx-' + Date.now(),
+        type,
+        subType: type,
+        title: BALANCE_DIFF_CATEGORY,
+        category: BALANCE_DIFF_CATEGORY,
+        subCategory: '',
+        note: delta > 0 ? 'Saldo lebih dari catatan (koreksi)' : 'Saldo kurang dari catatan (koreksi)',
+        amount: round2(Math.abs(delta)),
+        walletId: wallet.id,
+        fromWalletId: '',
+        toWalletId: '',
+        method: '',
+        contactId: '',
+        ledgerId: '',
+        timestamp: getCurrentTimestampStr()
+      };
+      tx.walletLabel = getTxWalletLabel(tx);
+      state.transactions.unshift(tx);
+      applyTxWalletEffects(tx, 1);
+      sortTransactionsInPlace(state.transactions);
+    }
+
+    function refreshBalanceDiffHint() {
+      const input = document.getElementById('adjustBalanceInput');
+      const hint = document.getElementById('balanceDiffHint');
+      const ctx = walletEditorCtx;
+      if (!input || !hint || !ctx?.walletId) return;
+      const wallet = state.wallets.find((w) => w.id === ctx.walletId);
+      const delta = input.value === input.dataset.initial ? 0 : round2(parseFormattedNumber(input.value) - (Number(wallet?.balance) || 0));
+      hint.classList.toggle('hidden', !delta);
+      hint.className = `mt-1 text-[10px] font-semibold ${delta ? '' : 'hidden'} ${delta > 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      hint.textContent = delta
+        ? `Selisih ${delta > 0 ? '+' : '-'}${formatRupiah(delta)} akan dicatat sebagai ${delta > 0 ? 'pemasukan' : 'pengeluaran'} "Selisih Saldo".`
+        : '';
+    }
+
     function submitWalletEditor() {
       const ctx = walletEditorCtx;
       if (!ctx || !walletIconDraft) return;
@@ -6146,7 +6292,9 @@
         showToast('Nama sudah dipakai', '⚠️');
         return;
       }
-      const balance = parseFormattedNumber(document.getElementById('adjustBalanceInput').value);
+      const balanceInput = document.getElementById('adjustBalanceInput');
+      const balanceChanged = balanceInput.value !== balanceInput.dataset.initial;
+      const balance = parseFormattedNumber(balanceInput.value);
       const parent = ctx.parentId ? state.wallets.find((w) => w.id === ctx.parentId) : null;
       const groupEl = document.getElementById('walletGroupInput');
       const group = parent ? parent.group : groupEl && !groupEl.disabled ? groupEl.value : null;
@@ -6170,7 +6318,10 @@
       } else {
         const wallet = state.wallets.find((w) => w.id === ctx.walletId);
         if (!wallet) return;
-        Object.assign(wallet, { name, balance, ...iconFields });
+        Object.assign(wallet, { name, ...iconFields });
+        // Saldo diubah → selisihnya dicatat sebagai transaksi "Selisih Saldo" supaya laporan tetap cocok
+        const delta = balanceChanged ? round2(balance - (Number(wallet.balance) || 0)) : 0;
+        if (delta) recordBalanceDifference(wallet, delta);
         if (group) wallet.group = group;
       }
       walletIconDraft = null;
