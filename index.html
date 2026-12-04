@@ -427,7 +427,8 @@
           { id: 'shopeepay', name: 'ShopeePay', group: 'E-Wallet', balance: 0, badge: '📱' }
         ],
         contacts: [],
-        transactions: []
+        transactions: [],
+        bills: []
       };
     }
 
@@ -615,7 +616,8 @@
         incomeCategories: state.incomeCategories,
         wallets: state.wallets,
         contacts: state.contacts,
-        transactions: state.transactions
+        transactions: state.transactions,
+        bills: state.bills || []
       };
     }
 
@@ -682,7 +684,7 @@
     const UI_STATE_KEYS = [
       'activeTab', 'selectedContactId', 'txFilter', 'contactFilter', 'contactSearch', 'settingsCategoryTab',
       'reportScope', 'isAppLocked', 'pinInputBuffer', 'authTab', 'bulkDeleteMode', 'selectedLedgerIds',
-      'pendingCopyText', 'pendingPdfFileName', 'pendingPdfJob', 'walletReorderMode', 'selectedWalletId', 'walletTxFilter'
+      'pendingCopyText', 'pendingPdfFileName', 'pendingPdfJob', 'walletReorderMode', 'selectedWalletId', 'walletTxFilter', 'billFilter'
     ];
 
     function pickUiState(src) {
@@ -770,6 +772,7 @@
             toWalletId: String(tx?.toWalletId || ''),
             category: String(tx?.category || ''),
             subCategory: String(tx?.subCategory || ''),
+            billId: String(tx?.billId || ''),
             method: String(tx?.method || '')
           }))
         : [];
@@ -798,7 +801,27 @@
           : base.incomeCategories,
         wallets: safeWallets,
         contacts: safeContacts,
-        transactions: safeTransactions
+        transactions: safeTransactions,
+        bills: Array.isArray(saved.bills)
+          ? saved.bills
+              .filter((b) => b && b.id && /^\d{4}-\d{2}-\d{2}$/.test(String(b.nextDue || '')))
+              .map((b) => ({
+                id: String(b.id),
+                kind: b.kind === 'income' ? 'income' : 'expense',
+                name: String(b.name || 'Tagihan'),
+                amount: Number(b.amount) || 0,
+                category: String(b.category || ''),
+                frequency: ['weekly', 'monthly', 'yearly'].includes(b.frequency) ? b.frequency : 'monthly',
+                interval: Math.max(1, Number(b.interval) || 1),
+                nextDue: String(b.nextDue),
+                anchorDay: Number(b.anchorDay) || Number(String(b.nextDue).slice(8, 10)) || 1,
+                remindDays: Math.max(0, Number(b.remindDays) || 0),
+                walletId: String(b.walletId || ''),
+                note: String(b.note || ''),
+                active: b.active !== false,
+                history: Array.isArray(b.history) ? b.history.slice(-24) : []
+              }))
+          : []
       };
     }
 
@@ -1568,22 +1591,270 @@
           container.innerHTML = renderReportsScreen();
         } else if (state.activeTab === 'backup') {
           container.innerHTML = renderBackupScreen();
+        } else if (state.activeTab === 'bills') {
+          container.innerHTML = renderBillsScreen();
         } else if (state.activeTab === 'settings') {
           container.innerHTML = renderAppSettingsScreen();
         }
       }
     }
 
+    /* =========================================================================
+       BERANDA: ringkasan bulanan, pengingat tagihan, grafik kategori, skor & insight
+       ========================================================================= */
+    function shiftYm(ym, delta) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function daysInYm(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      return new Date(y, m, 0).getDate();
+    }
+
+    function getMonthStats(ym) {
+      const txs = state.transactions.filter((t) => String(t.timestamp || '').startsWith(ym));
+      let income = 0;
+      let expense = 0;
+      const byCat = {};
+      const days = new Set();
+      txs.forEach((t) => {
+        days.add(String(t.timestamp).slice(0, 10));
+        if (t.type === 'income') income += Number(t.amount) || 0;
+        if (t.type === 'expense') {
+          expense += Number(t.amount) || 0;
+          const c = t.category || t.title || 'Lainnya';
+          byCat[c] = (byCat[c] || 0) + (Number(t.amount) || 0);
+        }
+      });
+      return { income, expense, byCat, txCount: txs.length, daysLogged: days.size };
+    }
+
+    // Berapa hari dari bulan ini yang sudah lewat (bulan lalu = penuh, bulan depan = 0)
+    function getElapsedDays(ym) {
+      const nowYm = getCurrentTimestampStr().slice(0, 7);
+      if (ym < nowYm) return daysInYm(ym);
+      if (ym > nowYm) return 0;
+      return Number(getCurrentTimestampStr().slice(8, 10));
+    }
+
+    function computeFinancialScore(ym) {
+      const st = getMonthStats(ym);
+      const { totalUtang } = getTotals();
+      const elapsed = getElapsedDays(ym);
+      const overdue = (state.bills || []).filter((b) => b.active && daysUntil(b.nextDue) < 0).length;
+      const parts = [];
+
+      const rate = st.income > 0 ? (st.income - st.expense) / st.income : null;
+      parts.push({
+        key: 'Tabungan',
+        max: 40,
+        pts: rate === null ? 0 : Math.round(Math.min(1, Math.max(0, rate / 0.2)) * 40),
+        hint: rate === null ? 'Belum ada pemasukan tercatat' : `Menyisihkan ${Math.round(rate * 100)}% (target 20%)`
+      });
+      parts.push({
+        key: 'Disiplin Tagihan',
+        max: 20,
+        pts: Math.max(0, 20 - overdue * 10),
+        hint: (state.bills || []).length ? (overdue ? `${overdue} tagihan terlambat` : 'Tidak ada tagihan terlambat') : 'Belum ada tagihan rutin'
+      });
+      let debtPts = 20;
+      let debtHint = 'Tidak ada utang';
+      if (totalUtang > 0) {
+        if (st.income <= 0) {
+          debtPts = 0;
+          debtHint = `Utang ${formatRupiah(totalUtang)}, belum ada pemasukan`;
+        } else {
+          const r = totalUtang / st.income;
+          debtPts = r <= 0.3 ? 20 : r >= 1 ? 0 : Math.round(20 * (1 - (r - 0.3) / 0.7));
+          debtHint = `Utang ${Math.round(r * 100)}% dari pemasukan`;
+        }
+      }
+      parts.push({ key: 'Beban Utang', max: 20, pts: debtPts, hint: debtHint });
+      const cons = elapsed ? st.daysLogged / elapsed : 0;
+      parts.push({
+        key: 'Rajin Mencatat',
+        max: 20,
+        pts: Math.round(Math.min(1, cons / 0.5) * 20),
+        hint: elapsed ? `Mencatat di ${st.daysLogged} dari ${elapsed} hari` : 'Bulan belum berjalan'
+      });
+
+      const score = parts.reduce((s, p) => s + p.pts, 0);
+      const level =
+        score >= 80 ? { label: 'Sehat', color: '#16A34A' } : score >= 60 ? { label: 'Cukup Baik', color: '#0555AC' } : score >= 40 ? { label: 'Perlu Perhatian', color: '#F59E0B' } : { label: 'Waspada', color: '#DC2626' };
+      return { score, level, parts, hasData: st.txCount > 0 };
+    }
+
+    function buildInsights(ym) {
+      const st = getMonthStats(ym);
+      const prevYm = shiftYm(ym, -1);
+      const prev = getMonthStats(prevYm);
+      const prevName = formatMonthYearLabel(prevYm).split(' ')[0];
+      const out = [];
+      const elapsed = getElapsedDays(ym);
+      const isCurrent = ym === getCurrentTimestampStr().slice(0, 7);
+
+      if (!st.txCount) {
+        out.push({ icon: '📝', tone: 'slate', text: `Belum ada transaksi di ${formatMonthYearLabel(ym)}. Mulai catat supaya KasKu bisa memberi insight.` });
+      }
+      if (st.expense > 0 && prev.expense > 0) {
+        const ch = (st.expense - prev.expense) / prev.expense;
+        const pct = Math.round(Math.abs(ch) * 100);
+        if (pct >= 5) {
+          out.push({
+            icon: ch > 0 ? '📈' : '📉',
+            tone: ch > 0 ? 'rose' : 'emerald',
+            text: `Pengeluaran ${ch > 0 ? 'naik' : 'turun'} ${pct}% dibanding ${prevName} (${formatRupiah(prev.expense)} → ${formatRupiah(st.expense)})${isCurrent && ch > 0 ? ', padahal bulan belum selesai' : ''}.`
+          });
+        }
+      }
+      const cats = Object.entries(st.byCat).sort((a, b) => b[1] - a[1]);
+      if (cats.length && st.expense > 0) {
+        const [name, amt] = cats[0];
+        const share = Math.round((amt / st.expense) * 100);
+        if (share >= 30) out.push({ icon: '🎯', tone: share >= 50 ? 'amber' : 'slate', text: `${name} menyerap ${share}% pengeluaranmu (${formatRupiah(amt)}).` });
+      }
+      let jump = null;
+      cats.forEach(([name, amt]) => {
+        const diff = amt - (prev.byCat[name] || 0);
+        if (diff >= 100000 && (!prev.byCat[name] || diff / prev.byCat[name] >= 0.3) && (!jump || diff > jump.diff)) jump = { name, diff };
+      });
+      if (jump) out.push({ icon: '⚠️', tone: 'amber', text: `${jump.name} naik ${formatRupiah(jump.diff)} dari ${prevName}. Cek lagi pengeluaran di kategori ini.` });
+      if (st.income > 0) {
+        const rate = (st.income - st.expense) / st.income;
+        if (rate < 0) out.push({ icon: '🚨', tone: 'rose', text: `Pengeluaran melebihi pemasukan ${formatRupiah(st.expense - st.income)} bulan ini.` });
+        else if (rate >= 0.2) out.push({ icon: '🏆', tone: 'emerald', text: `Kamu menyisihkan ${Math.round(rate * 100)}% dari pemasukan. Pertahankan!` });
+        else out.push({ icon: '💡', tone: 'amber', text: `Baru menyisihkan ${Math.round(rate * 100)}% dari pemasukan. Coba targetkan minimal 20%.` });
+      }
+      if (isCurrent && elapsed >= 5 && st.expense > 0) {
+        const avg = st.expense / elapsed;
+        const proj = avg * daysInYm(ym);
+        out.push({ icon: '🔮', tone: st.income && proj > st.income ? 'rose' : 'slate', text: `Rata-rata ${formatRupiah(avg)}/hari. Kalau terus begini, pengeluaran bulan ini sekitar ${formatRupiah(proj)}${st.income && proj > st.income ? ', melebihi pemasukan' : ''}.` });
+      }
+      const upcoming = (state.bills || []).filter((b) => b.active && b.kind === 'expense' && daysUntil(b.nextDue) <= 7);
+      if (upcoming.length) {
+        const total = upcoming.reduce((s, b) => s + (Number(b.amount) || 0), 0);
+        const { totalWallets } = getTotals();
+        out.push({
+          icon: '🧾',
+          tone: total > totalWallets ? 'rose' : 'slate',
+          text: `${upcoming.length} tagihan (${formatRupiah(total)}) jatuh tempo dalam 7 hari${total > totalWallets ? ', lebih besar dari total saldo dompetmu' : ''}.`
+        });
+      }
+      if (isCurrent && state.transactions.length) {
+        const last = state.transactions[0]?.timestamp?.slice(0, 10);
+        const gap = last ? -daysUntil(last) : 0;
+        if (gap >= 3) out.push({ icon: '⏰', tone: 'amber', text: `Sudah ${gap} hari belum ada catatan. Jangan lupa catat pengeluaran kecil juga.` });
+      }
+      return out.slice(0, 6);
+    }
+
+    function renderCategoryChart(st) {
+      const entries = Object.entries(st.byCat).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) {
+        return `<div class="wf-card glass rounded-2xl p-5 text-center border text-[11px] text-slate-500 dark:text-slate-400">Belum ada pengeluaran di bulan ini.</div>`;
+      }
+      const top = entries.slice(0, 6);
+      const rest = entries.slice(6).reduce((s, [, v]) => s + v, 0);
+      if (rest > 0) top.push(['Lainnya (gabungan)', rest]);
+      const rows = top.map(([name, amt]) => {
+        const { cat, color } = findCategoryByName('expense', name);
+        return { name, amt, color: cat ? color : '#94A3B8', icon: cat?.icon || '📦', pct: (amt / st.expense) * 100 };
+      });
+      let acc = 0;
+      const stops = rows.map((r) => {
+        const from = acc;
+        acc += r.pct;
+        return `${r.color} ${from.toFixed(2)}% ${acc.toFixed(2)}%`;
+      });
+      return `
+        <div class="wf-card glass rounded-3xl p-4 border space-y-3">
+          <div class="flex items-center gap-4">
+            <div class="relative w-28 h-28 shrink-0 rounded-full" style="background:conic-gradient(${stops.join(',')})">
+              <div class="absolute inset-[18%] rounded-full bg-white dark:bg-slate-900 flex flex-col items-center justify-center text-center">
+                <span class="text-[9px] text-slate-500 dark:text-slate-400">Total</span>
+                <span class="text-[11px] font-extrabold text-slate-900 dark:text-white leading-tight">${sens(formatRupiah(st.expense))}</span>
+              </div>
+            </div>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              ${rows
+                .slice(0, 4)
+                .map((r) => `<div class="flex items-center gap-1.5 text-[11px]"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span><span class="truncate flex-1 text-slate-700 dark:text-slate-200">${escapeHtml(r.name)}</span><span class="font-bold text-slate-900 dark:text-white">${Math.round(r.pct)}%</span></div>`)
+                .join('')}
+            </div>
+          </div>
+          <div class="space-y-2 pt-2 border-t border-slate-200/60 dark:border-white/10">
+            ${rows
+              .map(
+                (r) => `<div>
+                  <div class="flex items-center justify-between text-[11px] mb-0.5">
+                    <span class="font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(r.icon)} ${escapeHtml(r.name)}</span>
+                    <span class="font-bold text-slate-900 dark:text-white shrink-0">${sens(formatRupiah(r.amt))}</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-slate-900/5 dark:bg-white/10 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.max(2, r.pct).toFixed(1)}%;background:${r.color}"></div></div>
+                </div>`
+              )
+              .join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderScoreCard(ym) {
+      const sc = computeFinancialScore(ym);
+      if (!getElapsedDays(ym)) {
+        return `<div class="wf-card glass rounded-2xl p-5 text-center border text-[11px] text-slate-500">Skor muncul setelah bulan ini berjalan.</div>`;
+      }
+      return `
+        <div class="wf-card glass rounded-3xl p-4 border space-y-3">
+          <div class="flex items-center gap-4">
+            <div class="relative w-20 h-20 shrink-0 rounded-full" style="background:conic-gradient(${sc.level.color} ${sc.score}%, rgba(148,163,184,.2) 0)">
+              <div class="absolute inset-[12%] rounded-full bg-white dark:bg-slate-900 flex items-center justify-center">
+                <span class="text-xl font-black" style="color:${sc.level.color}">${sc.score}</span>
+              </div>
+            </div>
+            <div class="min-w-0">
+              <p class="text-[10px] text-slate-500 dark:text-slate-400">Skor finansial ${formatMonthYearLabel(ym)}</p>
+              <p class="text-base font-extrabold" style="color:${sc.level.color}">${sc.level.label}</p>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">Dari 100, dihitung dari tabungan, tagihan, utang & kebiasaan mencatat.</p>
+            </div>
+          </div>
+          <div class="space-y-2">
+            ${sc.parts
+              .map(
+                (p) => `<div>
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-semibold text-slate-700 dark:text-slate-200">${p.key}</span>
+                    <span class="font-bold text-slate-900 dark:text-white">${p.pts}/${p.max}</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-slate-900/5 dark:bg-white/10 overflow-hidden mt-0.5"><div class="h-full rounded-full" style="width:${((p.pts / p.max) * 100).toFixed(0)}%;background:${sc.level.color}"></div></div>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(p.hint)}</p>
+                </div>`
+              )
+              .join('')}
+          </div>
+        </div>`;
+    }
+
     function renderHomeScreen() {
-      const { totalWallets, totalPiutang, totalUtang, netWorth } = getTotals();
+      const { totalWallets, netWorth } = getTotals();
       const { greeting, dateLabel } = getDynamicGreetingAndDate();
       const userFirstName = (state.userProfile?.name || 'Pengguna').trim().split(/\s+/)[0];
-      const recentTx = state.transactions.slice(0, 5);
-      const topContacts = state.contacts
-        .map((c) => ({ ...c, net: getContactNetBalance(c), lastAt: getContactLastActivity(c) }))
-        .filter((c) => c.net !== 0)
-        .sort((a, b) => b.lastAt.localeCompare(a.lastAt))
-        .slice(0, 3);
+      const ym = state.selectedMonth;
+      const st = getMonthStats(ym);
+      const diff = st.income - st.expense;
+      const due = getDueBills();
+      const upcoming = due.length
+        ? due
+        : (state.bills || []).filter((b) => b.active && daysUntil(b.nextDue) <= 30).sort((a, b) => a.nextDue.localeCompare(b.nextDue));
+      const insights = buildInsights(ym);
+      const toneCls = {
+        rose: 'bg-rose-50/80 dark:bg-rose-950/40 border-rose-200/70 dark:border-rose-900/60',
+        amber: 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-200/70 dark:border-amber-900/60',
+        emerald: 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200/70 dark:border-emerald-900/60',
+        slate: 'glass'
+      };
+      const section = (title, action = '') => `<div class="flex items-center justify-between mb-2"><h2 class="text-xs font-bold text-slate-800 dark:text-slate-200">${title}</h2>${action}</div>`;
 
       return `
         <div class="space-y-4">
@@ -1601,100 +1872,73 @@
               ${renderBalanceEye()}
             </div>
             <div class="text-2xl font-extrabold tracking-tight mt-1">${sens(formatRupiahSigned(netWorth))}</div>
-
             <div class="mt-3 pt-3 border-t border-white/15 flex items-center justify-between text-xs">
               <div>
                 <p class="text-[10px] text-blue-100">Total Saldo Dompet (${getTopLevelWallets().length})</p>
                 <p class="font-bold text-white mt-0.5">${sens(formatRupiahSigned(totalWallets))}</p>
               </div>
-              <button
-                onclick="switchTab('wallets')"
-                class="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 transition"
-              >
-                Lihat Dompet →
-              </button>
+              <button onclick="switchTab('wallets')" class="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 transition">Lihat Dompet →</button>
             </div>
+          </div>
+
+          <div class="wf-card glass rounded-2xl p-2 border flex items-center justify-between">
+            <button onclick="shiftSelectedMonth(-1)" aria-label="Bulan sebelumnya" class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 font-bold text-xs">◀</button>
+            <div class="text-center">
+              <p class="text-xs font-extrabold text-slate-900 dark:text-white">📅 ${formatMonthYearLabel(ym)}</p>
+              <p class="text-[10px] text-slate-400">${st.txCount} transaksi</p>
+            </div>
+            <button onclick="shiftSelectedMonth(1)" aria-label="Bulan berikutnya" class="w-9 h-9 rounded-xl bg-slate-900/5 dark:bg-white/10 font-bold text-xs">▶</button>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
-            <button
-              onclick="state.contactFilter='piutang'; switchTab('debts')"
-              class="wf-card text-left glass p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-emerald-400 transition"
-            >
+            <button onclick="state.txFilter='income'; switchTab('transactions')" class="wf-card text-left glass p-3 rounded-2xl border hover:border-emerald-400 transition">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Piutang (Tagihan)</span>
-                <span class="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold">↗</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Pemasukan</span>
+                <span class="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold">↙</span>
               </div>
-              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${sens(formatRupiah(totalPiutang))}</p>
-              <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Orang berutang ke kamu</p>
+              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${sens(formatRupiah(st.income))}</p>
             </button>
-
-            <button
-              onclick="state.contactFilter='utang'; switchTab('debts')"
-              class="wf-card text-left glass p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-rose-400 transition"
-            >
+            <button onclick="state.txFilter='expense'; switchTab('transactions')" class="wf-card text-left glass p-3 rounded-2xl border hover:border-rose-400 transition">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Utang (Kewajiban)</span>
-                <span class="w-6 h-6 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xs font-bold">↙</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Pengeluaran</span>
+                <span class="w-6 h-6 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xs font-bold">↗</span>
               </div>
-              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${sens(formatRupiah(totalUtang))}</p>
-              <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Utangmu ke orang lain</p>
+              <p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${sens(formatRupiah(st.expense))}</p>
             </button>
+          </div>
+          <div class="flex items-center justify-between px-1 -mt-2 text-[11px]">
+            <span class="text-slate-500 dark:text-slate-400">Selisih bulan ini</span>
+            <span class="font-extrabold ${diff >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${sens(formatRupiahSigned(diff))}</span>
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-2">
-              <h2 class="text-xs font-bold text-slate-800 dark:text-slate-200">Catatan Utang-Piutang</h2>
-              <button onclick="switchTab('debts')" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Lihat Semua</button>
-            </div>
+            ${section('🔔 Pengingat Tagihan & Langganan', `<button onclick="switchTab('bills')" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Kelola</button>`)}
             ${
-              topContacts.length
-                ? `<div class="grid grid-cols-3 gap-2">
-                    ${topContacts
-                      .map((c) => {
-                        const isPiutang = c.net > 0;
-                        const initial = (c.name || 'K').charAt(0).toUpperCase();
-                        return `
-                          <button
-                            onclick="openContactProfile('${c.id}')"
-                            class="wf-card glass p-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-left hover:border-indigo-400 transition"
-                          >
-                            <div class="flex items-center gap-1.5">
-                              <div class="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] flex items-center justify-center shrink-0">
-                                ${escapeHtml(initial)}
-                              </div>
-                              <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(c.name)}</span>
-                            </div>
-                            <p class="text-[9px] font-semibold mt-1.5 ${isPiutang ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
-                              ${isPiutang ? 'Piutang' : 'Utang'}
-                            </p>
-                            <p class="text-[11px] font-extrabold text-slate-900 dark:text-white truncate">${formatRupiah(c.net)}</p>
-                          </button>
-                        `;
-                      })
-                      .join('')}
-                  </div>`
-                : `<div class="wf-card glass rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-                    <span class="text-[11px] text-slate-500 dark:text-slate-400">Belum ada catatan utang piutang aktif.</span>
-                    <button onclick="openAddContactModal()" class="text-[11px] font-bold text-blue-700 dark:text-blue-400">+ Kontak</button>
+              upcoming.length
+                ? `<div class="space-y-2">${upcoming.slice(0, 3).map((b) => renderBillCard(b, true)).join('')}</div>`
+                : `<div class="wf-card glass rounded-2xl p-3.5 border flex items-center justify-between gap-2">
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400">${(state.bills || []).length ? 'Tidak ada tagihan dalam 30 hari ke depan.' : 'Catat tagihan rutin supaya diingatkan sebelum jatuh tempo.'}</span>
+                    <button onclick="${(state.bills || []).length ? "switchTab('bills')" : 'openBillEditor()'}" class="text-[11px] font-bold text-blue-700 dark:text-blue-400 shrink-0">${(state.bills || []).length ? 'Lihat' : '+ Tagihan'}</button>
                   </div>`
             }
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-2">
-              <h2 class="text-xs font-bold text-slate-800 dark:text-slate-200">5 Mutasi Terbaru</h2>
-              <button onclick="switchTab('transactions')" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Lihat Bulanan</button>
-            </div>
+            ${section('📊 Pengeluaran per Kategori')}
+            ${renderCategoryChart(st)}
+          </div>
+
+          <div>
+            ${section('💯 Skor Finansial')}
+            ${renderScoreCard(ym)}
+          </div>
+
+          <div>
+            ${section('✨ Insight Otomatis')}
             <div class="space-y-2">
-              ${
-                recentTx.length
-                  ? recentTx.map((tx) => renderTransactionItemCard(tx)).join('')
-                  : `<div class="wf-card glass rounded-2xl p-5 text-center border border-slate-200 dark:border-slate-800 space-y-1.5">
-                      <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Belum ada mutasi transaksi</p>
-                      <p class="text-[10px] text-slate-400">Tekan tombol <strong>+ Catat</strong> di bawah untuk mulai mencatat.</p>
-                    </div>`
-              }
+              ${insights
+                .map((i) => `<div class="rounded-2xl border p-3 flex items-start gap-2.5 ${toneCls[i.tone] || toneCls.slate}"><span class="text-base leading-none mt-0.5">${i.icon}</span><p class="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">${escapeHtml(hideBalance ? i.text.replace(/Rp [\d.]+/g, 'Rp •••') : i.text)}</p></div>`)
+                .join('') || '<div class="wf-card glass rounded-2xl p-4 text-center border text-[11px] text-slate-500">Belum ada insight untuk bulan ini.</div>'}
             </div>
           </div>
 
@@ -2848,6 +3092,434 @@
       `;
     }
 
+    /* =========================================================================
+       LANGGANAN & TAGIHAN RUTIN
+       bill = { id, kind: 'expense'|'income', name, amount, category, frequency: 'weekly'|'monthly'|'yearly',
+                interval, nextDue: 'YYYY-MM-DD', anchorDay, remindDays, walletId, note, active, history: [] }
+       ========================================================================= */
+    const BILL_FREQ_LABEL = { weekly: 'Mingguan', monthly: 'Bulanan', yearly: 'Tahunan' };
+    const BILL_TEMPLATES = [
+      { icon: '📶', name: 'WiFi / Internet', kind: 'expense', category: 'Tagihan & Utilitas', frequency: 'monthly' },
+      { icon: '⚡', name: 'Listrik / PDAM', kind: 'expense', category: 'Tagihan & Utilitas', frequency: 'monthly' },
+      { icon: '🎵', name: 'Spotify / Netflix', kind: 'expense', category: 'Hiburan & Nongkrong', frequency: 'monthly' },
+      { icon: '☁️', name: 'iCloud / Google One', kind: 'expense', category: 'Tagihan & Utilitas', frequency: 'monthly' },
+      { icon: '🏠', name: 'Sewa Kos / Kontrakan', kind: 'expense', category: 'Tagihan & Utilitas', frequency: 'monthly' },
+      { icon: '🏘️', name: 'Iuran IPL', kind: 'expense', category: 'Tagihan & Utilitas', frequency: 'monthly' },
+      { icon: '📱', name: 'Pulsa / Paket Data', kind: 'expense', category: 'Tagihan & Utilitas', frequency: 'monthly' },
+      { icon: '🛡️', name: 'Asuransi / BPJS', kind: 'expense', category: 'Kesehatan', frequency: 'monthly' },
+      { icon: '💼', name: 'Gaji Bulanan', kind: 'income', category: 'Gaji Bulanan', frequency: 'monthly' }
+    ];
+    let billDraft = null;
+
+    function todayDateStr() {
+      return getCurrentTimestampStr().slice(0, 10);
+    }
+
+    function parseDateStr(d) {
+      const [y, m, day] = String(d || '').split('-').map(Number);
+      return new Date(Date.UTC(y || 1970, (m || 1) - 1, day || 1));
+    }
+
+    function formatDateStr(dt) {
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function daysUntil(dateStr) {
+      return Math.round((parseDateStr(dateStr) - parseDateStr(todayDateStr())) / 86400000);
+    }
+
+    function formatDateLabel(dateStr) {
+      const dt = parseDateStr(dateStr);
+      return `${dt.getUTCDate()} ${INDONESIAN_MONTHS[dt.getUTCMonth()].slice(0, 3)} ${dt.getUTCFullYear()}`;
+    }
+
+    // Maju satu siklus. Tagihan bulanan tetap di tanggal aslinya (31 → 30/28 di bulan pendek, lalu kembali 31).
+    function advanceBillDate(bill) {
+      const n = Math.max(1, Number(bill.interval) || 1);
+      const d = parseDateStr(bill.nextDue);
+      if (bill.frequency === 'weekly') {
+        d.setUTCDate(d.getUTCDate() + 7 * n);
+        return formatDateStr(d);
+      }
+      const months = bill.frequency === 'yearly' ? 12 * n : n;
+      const anchor = Number(bill.anchorDay) || d.getUTCDate();
+      const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1));
+      const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+      target.setUTCDate(Math.min(anchor, lastDay));
+      return formatDateStr(target);
+    }
+
+    // Nominal setara per bulan (untuk ringkasan & insight)
+    function billMonthlyAmount(bill) {
+      const n = Math.max(1, Number(bill.interval) || 1);
+      const a = Number(bill.amount) || 0;
+      if (bill.frequency === 'weekly') return (a * 52) / 12 / n;
+      if (bill.frequency === 'yearly') return a / 12 / n;
+      return a / n;
+    }
+
+    function getBillStatus(bill) {
+      const d = daysUntil(bill.nextDue);
+      if (!bill.active) return { tone: 'slate', text: 'Dijeda', d };
+      if (d < 0) return { tone: 'rose', text: `Terlambat ${-d} hari`, d };
+      if (d === 0) return { tone: 'rose', text: 'Jatuh tempo hari ini', d };
+      if (d === 1) return { tone: 'amber', text: 'Besok', d };
+      if (d <= (Number(bill.remindDays) || 0)) return { tone: 'amber', text: `${d} hari lagi`, d };
+      return { tone: 'slate', text: `${d} hari lagi`, d };
+    }
+
+    function getBillIcon(bill) {
+      const { cat } = findCategoryByName(bill.kind, bill.category);
+      return cat?.icon || (bill.kind === 'income' ? '💰' : '🧾');
+    }
+
+    function getDueBills() {
+      return (state.bills || [])
+        .filter((b) => b.active && daysUntil(b.nextDue) <= Math.max(Number(b.remindDays) || 0, 0))
+        .sort((a, b) => a.nextDue.localeCompare(b.nextDue));
+    }
+
+    const TONE_CLS = {
+      rose: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300',
+      amber: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300',
+      slate: 'bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+    };
+
+    function renderBillCard(bill, compact = false) {
+      const st = getBillStatus(bill);
+      const isIncome = bill.kind === 'income';
+      return `
+        <div class="wf-card glass rounded-2xl border p-3 space-y-2 ${bill.active ? '' : 'opacity-60'}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:${findCategoryByName(bill.kind, bill.category).color}22">${escapeHtml(getBillIcon(bill))}</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1 flex-wrap">
+                  <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${isIncome ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300'}">${isIncome ? 'PEMASUKAN' : 'TAGIHAN'}</span>
+                  <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">${BILL_FREQ_LABEL[bill.frequency] || ''}${Number(bill.interval) > 1 ? ` ×${bill.interval}` : ''}</span>
+                </div>
+                <p class="text-sm font-extrabold text-slate-900 dark:text-white truncate mt-0.5">${escapeHtml(bill.name)}</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(bill.category)} · ${escapeHtml(getWalletName(bill.walletId))}</p>
+              </div>
+            </div>
+            <p class="text-sm font-extrabold ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'} shrink-0">${formatRupiah(bill.amount)}</p>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/60 dark:border-white/10">
+            <div class="min-w-0">
+              <p class="text-[10px] text-slate-500 dark:text-slate-400">📅 ${formatDateLabel(bill.nextDue)}</p>
+              <span class="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md ${TONE_CLS[st.tone]}">${st.text}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${bill.active ? `<button onclick="openPayBillSheet('${bill.id}')" class="px-2.5 py-1.5 rounded-xl ${isIncome ? 'bg-emerald-600' : 'bg-blue-600'} text-white text-[11px] font-bold">✓ ${isIncome ? 'Catat Terima' : 'Catat Bayar'}</button>` : ''}
+              ${
+                compact
+                  ? ''
+                  : `<button onclick="toggleBillActive('${bill.id}')" title="${bill.active ? 'Jeda' : 'Lanjutkan'}" aria-label="${bill.active ? 'Jeda' : 'Lanjutkan'}" class="w-8 h-8 rounded-xl bg-slate-900/5 dark:bg-white/10 text-xs">${bill.active ? '⏸' : '▶'}</button>
+                     <button onclick="openBillEditor('${bill.id}')" aria-label="Ubah" class="w-8 h-8 rounded-xl bg-slate-900/5 dark:bg-white/10 text-xs">✎</button>
+                     <button onclick="confirmDeleteBill('${bill.id}')" aria-label="Hapus" class="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 text-xs">🗑</button>`
+              }
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderBillsScreen() {
+      const bills = state.bills || [];
+      const filter = state.billFilter || 'all';
+      const active = bills.filter((b) => b.active);
+      const monthlyOut = active.filter((b) => b.kind === 'expense').reduce((s, b) => s + billMonthlyAmount(b), 0);
+      const monthlyIn = active.filter((b) => b.kind === 'income').reduce((s, b) => s + billMonthlyAmount(b), 0);
+      const shown = bills
+        .filter((b) => (filter === 'paused' ? !b.active : filter === 'all' ? true : b.active && b.kind === filter))
+        .sort((a, b) => (a.active === b.active ? a.nextDue.localeCompare(b.nextDue) : a.active ? -1 : 1));
+      const tabs = [['all', 'Semua'], ['expense', 'Tagihan'], ['income', 'Pemasukan'], ['paused', 'Dijeda']];
+      return `
+        <div class="space-y-3.5">
+          ${renderSubpageHeader('Langganan & Tagihan', 'Tagihan, langganan & pemasukan rutin')}
+          <div class="wf-hero hero-glass relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-800 to-blue-950 text-white p-4">
+            <p class="text-[11px] text-blue-100">Komitmen rutin per bulan</p>
+            <p class="text-2xl font-extrabold tracking-tight">${formatRupiah(monthlyOut)}</p>
+            <div class="mt-2 flex gap-3 text-[10px] text-blue-100">
+              <span>${active.filter((b) => b.kind === 'expense').length} tagihan aktif</span>
+              ${monthlyIn ? `<span>Pemasukan rutin ${formatRupiah(monthlyIn)}/bln</span>` : ''}
+            </div>
+          </div>
+          <button onclick="openBillEditor()" class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/25">+ Tambah Tagihan / Langganan</button>
+          <div class="grid grid-cols-4 gap-1 bg-slate-900/5 dark:bg-white/5 p-1 rounded-2xl">
+            ${tabs.map(([id, label]) => `<button onclick="state.billFilter='${id}'; render()" class="py-1.5 rounded-xl text-[11px] font-bold ${filter === id ? 'bg-white dark:bg-blue-600 text-blue-700 dark:text-white shadow-md' : 'text-slate-500 dark:text-slate-400'}">${label}</button>`).join('')}
+          </div>
+          <div class="space-y-2">
+            ${
+              shown.length
+                ? shown.map((b) => renderBillCard(b)).join('')
+                : `<div class="wf-card glass rounded-2xl p-6 text-center border space-y-1">
+                    <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Belum ada ${filter === 'paused' ? 'yang dijeda' : 'tagihan / langganan'}</p>
+                    <p class="text-[10px] text-slate-500">Catat listrik, kos, WiFi, Netflix, dll. supaya diingatkan sebelum jatuh tempo.</p>
+                  </div>`
+            }
+          </div>
+        </div>`;
+    }
+
+    function openBillEditor(billId = '', template = null) {
+      const bill = billId ? (state.bills || []).find((b) => b.id === billId) : null;
+      const defaults = {
+        kind: 'expense',
+        name: '',
+        amount: 0,
+        category: '',
+        frequency: 'monthly',
+        interval: 1,
+        nextDue: todayDateStr(),
+        remindDays: 3,
+        walletId: state.wallets[0]?.id || '',
+        note: ''
+      };
+      // template = pilihan template cepat, atau isian sementara saat ganti jenis (belum disimpan)
+      const base = { ...defaults, ...(bill || {}), ...(template || {}) };
+      billDraft = { id: bill?.id || '', kind: base.kind };
+      const kind = base.kind;
+      const cats = kind === 'income' ? state.incomeCategories : state.expenseCategories;
+      const catSel = cats.some((c) => c.name === base.category) ? base.category : base.category || cats[0]?.name || '';
+      const lbl = 'block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1';
+      const inp = 'glass-input border w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white';
+      const overlay = document.getElementById('overlayContainer');
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
+      overlay.innerHTML = `
+        <div onclick="closeOverlay()" class="flex-1"></div>
+        <div class="glass-strong border-t rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up max-h-[92%] overflow-y-auto phone-scroll">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">${bill ? '✎ Ubah' : '+ Tambah'} Tagihan / Langganan</h2>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
+          </div>
+          ${
+            bill
+              ? ''
+              : `<div>
+                  <p class="${lbl}">Template cepat (opsional)</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${BILL_TEMPLATES.map((tp, i) => `<button type="button" onclick="openBillEditor('', BILL_TEMPLATES[${i}])" class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold ${template === tp ? 'bg-blue-600 text-white' : 'glass border text-slate-700 dark:text-slate-200'}">${tp.icon} ${tp.name}</button>`).join('')}
+                  </div>
+                </div>`
+          }
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-900/5 dark:bg-white/5">
+            <button type="button" onclick="switchBillKind('expense')" class="py-2 rounded-xl text-xs font-bold ${kind === 'expense' ? 'bg-rose-600 text-white shadow' : 'text-slate-500'}">Pengeluaran / Tagihan</button>
+            <button type="button" onclick="switchBillKind('income')" class="py-2 rounded-xl text-xs font-bold ${kind === 'income' ? 'bg-emerald-600 text-white shadow' : 'text-slate-500'}">Pemasukan Tetap</button>
+          </div>
+          <div>
+            <label for="billName" class="${lbl}">Nama tagihan / langganan</label>
+            <input id="billName" type="text" maxlength="50" value="${escapeHtml(base.name)}" placeholder="cth. WiFi Biznet, Spotify Family, Gaji" class="${inp}" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="billAmount" class="${lbl}">Nominal (Rp)</label>
+              <input id="billAmount" type="text" inputmode="numeric" value="${base.amount ? formatInputThousands(base.amount) : ''}" placeholder="350.000" oninput="this.value = formatInputThousands(this.value)" class="${inp}" />
+            </div>
+            <div>
+              <label for="billCategory" class="${lbl}">Kategori</label>
+              <select id="billCategory" onchange="onSelectWithNew(this, 'billNewCat')" class="${inp}">${buildCategoryOptions(kind, catSel || NEW_OPT)}</select>
+            </div>
+          </div>
+          ${renderInlineNewRow('billNewCat', 'Nama kategori baru', `createInlineCategory('${kind}', 'billCategory', 'billNewCat')`, !catSel)}
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="billFrequency" class="${lbl}">Frekuensi</label>
+              <select id="billFrequency" class="${inp}">
+                ${Object.entries(BILL_FREQ_LABEL).map(([v, l]) => `<option value="${v}" ${base.frequency === v ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label for="billInterval" class="${lbl}">Setiap berapa siklus</label>
+              <input id="billInterval" type="number" min="1" max="24" value="${Number(base.interval) || 1}" class="${inp}" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="billNextDue" class="${lbl}">Jatuh tempo berikutnya</label>
+              <input id="billNextDue" type="date" value="${base.nextDue}" class="${inp}" />
+            </div>
+            <div>
+              <label for="billRemind" class="${lbl}">Ingatkan H-berapa hari</label>
+              <input id="billRemind" type="number" min="0" max="30" value="${Number(base.remindDays) || 0}" class="${inp}" />
+            </div>
+          </div>
+          <div>
+            <label for="billWallet" class="${lbl}">${kind === 'income' ? 'Masuk ke dompet' : 'Dibayar dari dompet'}</label>
+            <select id="billWallet" class="${inp}">${buildWalletOptions(false, base.walletId)}</select>
+          </div>
+          <div>
+            <label for="billNote" class="${lbl}">Catatan (opsional)</label>
+            <input id="billNote" type="text" maxlength="80" value="${escapeHtml(base.note || '')}" placeholder="Nomor pelanggan / keterangan" class="${inp}" />
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button onclick="closeOverlay()" class="py-3 rounded-2xl bg-slate-900/5 dark:bg-white/10 text-xs font-bold">Batal</button>
+            <button onclick="saveBillEditor()" class="col-span-2 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/25">Simpan</button>
+          </div>
+        </div>`;
+    }
+
+    function switchBillKind(kind) {
+      // Simpan isian yang sudah diketik, lalu render ulang dengan kategori sesuai jenis
+      const keep = {
+        kind,
+        name: document.getElementById('billName')?.value || '',
+        amount: parseFormattedNumber(document.getElementById('billAmount')?.value),
+        category: '',
+        frequency: document.getElementById('billFrequency')?.value || 'monthly',
+        interval: Number(document.getElementById('billInterval')?.value) || 1,
+        nextDue: document.getElementById('billNextDue')?.value || todayDateStr(),
+        remindDays: Number(document.getElementById('billRemind')?.value) || 0,
+        walletId: document.getElementById('billWallet')?.value || '',
+        note: document.getElementById('billNote')?.value || ''
+      };
+      openBillEditor(billDraft?.id || '', keep);
+    }
+
+    function saveBillEditor() {
+      const kind = billDraft?.kind || 'expense';
+      const name = (document.getElementById('billName')?.value || '').trim();
+      const amount = parseFormattedNumber(document.getElementById('billAmount')?.value);
+      let category = document.getElementById('billCategory')?.value || '';
+      const nextDue = document.getElementById('billNextDue')?.value || '';
+      if (!name) return showToast('Nama tagihan wajib diisi', '⚠️');
+      if (!amount) return showToast('Nominal wajib diisi', '⚠️');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDue)) return showToast('Isi tanggal jatuh tempo', '⚠️');
+      if (category === NEW_OPT) category = createInlineCategory(kind, 'billCategory', 'billNewCat');
+      if (!category) return;
+      const data = {
+        kind,
+        name,
+        amount,
+        category,
+        frequency: document.getElementById('billFrequency')?.value || 'monthly',
+        interval: Math.min(24, Math.max(1, Number(document.getElementById('billInterval')?.value) || 1)),
+        nextDue,
+        anchorDay: parseDateStr(nextDue).getUTCDate(),
+        remindDays: Math.min(30, Math.max(0, Number(document.getElementById('billRemind')?.value) || 0)),
+        walletId: document.getElementById('billWallet')?.value || '',
+        note: (document.getElementById('billNote')?.value || '').trim()
+      };
+      if (!Array.isArray(state.bills)) state.bills = [];
+      if (billDraft?.id) {
+        const bill = state.bills.find((b) => b.id === billDraft.id);
+        if (bill) Object.assign(bill, data);
+      } else {
+        state.bills.push({ id: 'bill-' + Date.now(), active: true, history: [], ...data });
+      }
+      billDraft = null;
+      persistUserState();
+      closeOverlay();
+      render();
+      showToast('Tagihan disimpan', '✓');
+    }
+
+    function toggleBillActive(billId) {
+      const bill = (state.bills || []).find((b) => b.id === billId);
+      if (!bill) return;
+      bill.active = !bill.active;
+      persistUserState();
+      render();
+      showToast(bill.active ? 'Tagihan dilanjutkan' : 'Tagihan dijeda', bill.active ? '▶' : '⏸');
+    }
+
+    function confirmDeleteBill(billId) {
+      const bill = (state.bills || []).find((b) => b.id === billId);
+      if (!bill) return;
+      openConfirmSheet({
+        title: `Hapus ${escapeHtml(bill.name)}?`,
+        message: 'Transaksi yang sudah tercatat dari tagihan ini tetap ada di riwayat.',
+        confirmLabel: 'Hapus',
+        danger: true,
+        onConfirm: () => {
+          state.bills = state.bills.filter((b) => b.id !== billId);
+          persistUserState();
+          render();
+          showToast('Tagihan dihapus', '🗑️');
+        }
+      });
+    }
+
+    function openPayBillSheet(billId) {
+      const bill = (state.bills || []).find((b) => b.id === billId);
+      if (!bill) return;
+      const isIncome = bill.kind === 'income';
+      const overlay = document.getElementById('overlayContainer');
+      overlay.className = 'absolute inset-0 z-30 bg-slate-950/40 backdrop-blur-sm flex flex-col justify-end';
+      overlay.innerHTML = `
+        <div onclick="closeOverlay()" class="flex-1"></div>
+        <div class="glass-strong border-t rounded-t-3xl p-4 pb-6 space-y-3 animate-slide-up">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold">${isIncome ? '💰 Catat Terima' : '✓ Catat Bayar'}: ${escapeHtml(bill.name)}</h2>
+            <button onclick="closeOverlay()" class="w-7 h-7 rounded-full bg-slate-900/5 dark:bg-white/10 text-xs font-bold">✕</button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Jatuh tempo ${formatDateLabel(bill.nextDue)}. Setelah dicatat, jatuh tempo maju ke ${formatDateLabel(advanceBillDate(bill))} dan tercatat sebagai ${isIncome ? 'pemasukan' : 'pengeluaran'} "${escapeHtml(bill.category)}".</p>
+          <div class="bg-white/40 dark:bg-slate-950/40 rounded-2xl p-3 border border-white/60 dark:border-white/10">
+            <label for="payAmount" class="text-[10px] font-bold text-slate-400">Nominal (bisa diubah kalau tagihan bulan ini beda)</label>
+            <input id="payAmount" type="text" inputmode="numeric" value="${formatInputThousands(bill.amount)}" oninput="this.value = formatInputThousands(this.value)" class="w-full bg-transparent text-lg font-extrabold focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="payWallet" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(false, bill.walletId)}</select>
+            <input id="payDateTime" type="datetime-local" value="${getCurrentDateTimeLocalInput()}" class="glass-input border rounded-xl px-2 py-2 text-[10px]" />
+          </div>
+          <button onclick="submitPayBill('${bill.id}')" class="w-full py-3 rounded-2xl ${isIncome ? 'bg-emerald-600' : 'bg-blue-600'} text-white font-bold text-xs">Simpan</button>
+        </div>`;
+    }
+
+    function submitPayBill(billId) {
+      const bill = (state.bills || []).find((b) => b.id === billId);
+      if (!bill) return;
+      const amount = parseFormattedNumber(document.getElementById('payAmount')?.value);
+      if (!amount) return showToast('Nominal harus lebih dari Rp 0', '⚠️');
+      const walletId = document.getElementById('payWallet')?.value || '';
+      const rawDt = document.getElementById('payDateTime')?.value || '';
+      const timestamp = rawDt ? rawDt.replace('T', ' ').slice(0, 16) : getCurrentTimestampStr();
+      const tx = {
+        id: 'tx-' + Date.now(),
+        type: bill.kind,
+        subType: bill.kind,
+        title: bill.category,
+        category: bill.category,
+        subCategory: '',
+        note: bill.name,
+        amount,
+        walletId,
+        fromWalletId: '',
+        toWalletId: '',
+        method: '',
+        contactId: '',
+        ledgerId: '',
+        billId: bill.id,
+        timestamp
+      };
+      tx.walletLabel = getTxWalletLabel(tx);
+      state.transactions.unshift(tx);
+      applyTxWalletEffects(tx, 1);
+      sortTransactionsInPlace(state.transactions);
+      if (!Array.isArray(bill.history)) bill.history = [];
+      bill.history.push({ due: bill.nextDue, paidAt: timestamp, txId: tx.id, amount });
+      bill.history = bill.history.slice(-24);
+      bill.nextDue = advanceBillDate(bill);
+      persistUserState();
+      closeOverlay();
+      render();
+      showToast(`${bill.name} tercatat. Berikutnya ${formatDateLabel(bill.nextDue)}`, '✓');
+    }
+
+    function maybeShowBillReminder() {
+      if (!state.userProfile.pushNotificationActive) return;
+      const due = getDueBills();
+      if (!due.length) return;
+      const key = `kasku_bill_reminder_${currentUid}_${todayDateStr()}`;
+      if (readLocalPref(key, false)) return;
+      const first = due[0];
+      const st = getBillStatus(first);
+      showLocalNotification(
+        due.length > 1 ? `${due.length} tagihan perlu dibayar` : `Tagihan: ${first.name}`,
+        due.length > 1 ? due.map((b) => `${b.name} (${getBillStatus(b).text})`).join(', ') : `${formatRupiah(first.amount)} • ${st.text}`
+      );
+      writeLocalPref(key, true);
+    }
+
     function renderAppSettingsScreen() {
       const p = state.userProfile;
       const isDark = state.themeMode === 'dark';
@@ -3155,6 +3827,7 @@
         { id: 'wallets', icon: '💳', label: 'Kelola Dompet', action: "switchTab('wallets')" },
         { id: 'debts', icon: '📒', label: 'Utang Piutang', action: "switchTab('debts')" },
         { id: 'reports', icon: '📊', label: 'Laporan Bulanan', action: "switchTab('reports')" },
+        { id: 'bills', icon: '🔁', label: 'Langganan & Tagihan', action: "switchTab('bills')", sub: 'Listrik, kos, WiFi, Netflix, gaji…' },
         { id: 'settings', icon: '⚙️', label: 'Pengaturan', action: "switchTab('settings')", sub: 'Tampilan, Backup & Restore, Notifikasi' }
       ];
 
@@ -3945,13 +4618,126 @@
       valEl.textContent = formatRupiah(parseFloat(calcDisplay) || 0);
     }
 
+    /* ---- Tambah cepat dari dalam form: kategori, sub kategori, kontak ---- */
+    const NEW_OPT = '__new__';
+    const inlineInputCls = 'glass-input border flex-1 min-w-0 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white';
+    const inlineBtnCls = 'px-3 rounded-xl bg-blue-600 text-white text-xs font-bold shrink-0';
+
+    function buildCategoryOptions(type, selected) {
+      const cats = type === 'income' ? state.incomeCategories : state.expenseCategories;
+      const missing = selected && selected !== NEW_OPT && !cats.some((c) => c.name === selected) ? `<option value="${escapeHtml(selected)}" selected>📦 ${escapeHtml(selected)}</option>` : '';
+      return `${missing}${cats.map((c) => `<option value="${escapeHtml(c.name)}" ${c.name === selected ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('')}<option value="${NEW_OPT}" ${selected === NEW_OPT ? 'selected' : ''}>＋ Kategori baru…</option>`;
+    }
+
+    function renderInlineNewRow(wrapId, placeholder, onCreate, visible = false, extraInput = '') {
+      return `
+        <div id="${wrapId}" class="${visible ? '' : 'hidden'} p-2 rounded-xl bg-blue-600/5 border border-blue-500/20 space-y-1.5">
+          <div class="flex gap-1.5">
+            <input id="${wrapId}Input" type="text" maxlength="40" placeholder="${placeholder}" onkeydown="if(event.key==='Enter'){event.preventDefault();${onCreate};}" class="${inlineInputCls}" />
+            <button type="button" onclick="${onCreate}" class="${inlineBtnCls}">Tambah</button>
+          </div>
+          ${extraInput}
+        </div>`;
+    }
+
+    function onSelectWithNew(sel, wrapId, afterChange) {
+      const show = sel.value === NEW_OPT;
+      const wrap = document.getElementById(wrapId);
+      if (wrap) wrap.classList.toggle('hidden', !show);
+      if (show) setTimeout(() => document.getElementById(wrapId + 'Input')?.focus(), 30);
+      if (!show && typeof afterChange === 'function') afterChange();
+    }
+
+    // Membuat kategori dari kotak isian; mengembalikan nama kategori (atau '' kalau gagal)
+    function createInlineCategory(type, selectId, wrapId, afterChange) {
+      const input = document.getElementById(wrapId + 'Input');
+      const name = (input?.value || '').trim();
+      if (!name) {
+        showToast('Tulis nama kategori baru dulu', '⚠️');
+        input?.focus();
+        return '';
+      }
+      const list = type === 'income' ? state.incomeCategories : state.expenseCategories;
+      let cat = list.find((c) => c.name.toLowerCase() === name.toLowerCase());
+      if (!cat) {
+        cat = { id: 'cat-' + Date.now(), name, icon: '📦', color: WALLET_ICON_COLORS[list.length % WALLET_ICON_COLORS.length], ...(type === 'expense' ? { subs: [] } : {}) };
+        list.push(cat);
+        persistUserState();
+        showToast(`Kategori ${name} dibuat (ikon & warna bisa diubah di Kelola Kategori)`, '🏷️');
+      }
+      const sel = document.getElementById(selectId);
+      if (sel) sel.innerHTML = buildCategoryOptions(type, cat.name);
+      document.getElementById(wrapId)?.classList.add('hidden');
+      if (input) input.value = '';
+      if (typeof afterChange === 'function') afterChange();
+      return cat.name;
+    }
+
+    function createInlineSubCategory() {
+      const input = document.getElementById('inpNewSubInput');
+      const name = (input?.value || '').trim();
+      const cat = state.expenseCategories.find((c) => c.name === document.getElementById('inpCategory')?.value);
+      if (!cat) {
+        showToast('Pilih kategori dulu', '⚠️');
+        return '';
+      }
+      if (!name) {
+        showToast('Tulis nama sub kategori dulu', '⚠️');
+        input?.focus();
+        return '';
+      }
+      if (!Array.isArray(cat.subs)) cat.subs = [];
+      let sub = cat.subs.find((x) => x.name.toLowerCase() === name.toLowerCase());
+      if (!sub) {
+        sub = { id: 'sub-' + Date.now(), name };
+        cat.subs.push(sub);
+        persistUserState();
+      }
+      const sel = document.getElementById('inpSubCategory');
+      if (sel) sel.innerHTML = buildSubCategoryOptions(cat.name, sub.name);
+      document.getElementById('inpNewSub')?.classList.add('hidden');
+      if (input) input.value = '';
+      return sub.name;
+    }
+
+    function buildContactOptions(selectedId) {
+      return `${state.contacts.map((c) => `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}<option value="${NEW_OPT}" ${selectedId === NEW_OPT || !state.contacts.length ? 'selected' : ''}>＋ Kontak baru…</option>`;
+    }
+
+    function createContactRecord(name, phone = '') {
+      const id = (name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'kontak') + '-' + Date.now().toString().slice(-6);
+      const contact = { id, name, phone, note: 'Kontak', createdAt: getCurrentTimestampStr(), slug: id, entries: [] };
+      state.contacts.unshift(contact);
+      return contact;
+    }
+
+    function createInlineContact() {
+      const input = document.getElementById('inpNewContactInput');
+      const name = (input?.value || '').trim();
+      if (!name) {
+        showToast('Tulis nama kontak baru dulu', '⚠️');
+        input?.focus();
+        return null;
+      }
+      let contact = state.contacts.find((c) => c.name.toLowerCase() === name.toLowerCase());
+      if (!contact) {
+        contact = createContactRecord(name, (document.getElementById('inpNewContactPhone')?.value || '').trim());
+        persistUserState();
+        showToast(`Kontak ${name} ditambahkan`, '👤');
+      }
+      const sel = document.getElementById('inpDebtContact');
+      if (sel) sel.innerHTML = buildContactOptions(contact.id);
+      document.getElementById('inpNewContact')?.classList.add('hidden');
+      return contact;
+    }
+
     function buildSubCategoryOptions(categoryName, selected = '') {
       const cat = state.expenseCategories.find((c) => c.name === categoryName);
       const subs = Array.isArray(cat?.subs) ? cat.subs : [];
       const missing = selected && !subs.some((x) => x.name === selected) ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)}</option>` : '';
       return `<option value="">— Tanpa sub kategori —</option>${missing}${subs
         .map((x) => `<option value="${escapeHtml(x.name)}" ${x.name === selected ? 'selected' : ''}>${escapeHtml(x.name)}</option>`)
-        .join('')}`;
+        .join('')}${cat ? `<option value="${NEW_OPT}">＋ Sub kategori baru…</option>` : ''}`;
     }
 
     function refreshSubCategoryOptions() {
@@ -3961,7 +4747,8 @@
       if (!sel || !wrap) return;
       sel.innerHTML = buildSubCategoryOptions(catName, '');
       const cat = state.expenseCategories.find((c) => c.name === catName);
-      wrap.classList.toggle('hidden', !(cat?.subs || []).length);
+      wrap.classList.toggle('hidden', !cat);
+      document.getElementById('inpNewSub')?.classList.add('hidden');
     }
 
     function renderInputSheetContent() {
@@ -3980,24 +4767,24 @@
       if (t === 'expense' || t === 'income') {
         const cats = t === 'expense' ? state.expenseCategories : state.incomeCategories;
         const catSel = editing ? editing.category || editing.title : cats[0]?.name;
-        const catOptions = cats.map((c) => `<option value="${escapeHtml(c.name)}" ${c.name === catSel ? 'selected' : ''}>${c.icon} ${escapeHtml(c.name)}</option>`).join('');
-        const missingCat = catSel && !cats.some((c) => c.name === catSel) ? `<option value="${escapeHtml(catSel)}" selected>📦 ${escapeHtml(catSel)}</option>` : '';
         dynamicFieldsHtml = `
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label for="inpCategory" class="block text-[10px] font-bold text-slate-500 mb-1">Kategori</label>
-              <select id="inpCategory" onchange="refreshSubCategoryOptions()" class="${selectCls}">${missingCat}${catOptions}</select>
+              <select id="inpCategory" onchange="onSelectWithNew(this, 'inpNewCat', refreshSubCategoryOptions)" class="${selectCls}">${buildCategoryOptions(t, catSel || NEW_OPT)}</select>
             </div>
             <div>
               <label for="inpWallet" class="block text-[10px] font-bold text-slate-500 mb-1">${t === 'expense' ? 'Sumber Dompet' : 'Dompet Tujuan'}</label>
               <select id="inpWallet" class="${selectCls}">${buildWalletOptions(false, editing?.walletId || inputSheetState.presetWalletId || 'tunai')}</select>
             </div>
           </div>
+          ${renderInlineNewRow('inpNewCat', `Nama kategori ${t === 'expense' ? 'pengeluaran' : 'pemasukan'} baru`, `createInlineCategory('${t}', 'inpCategory', 'inpNewCat', refreshSubCategoryOptions)`, !catSel)}
           ${
             t === 'expense'
-              ? `<div id="inpSubCategoryWrap" class="${(cats.find((c) => c.name === catSel)?.subs || []).length ? '' : 'hidden'}">
+              ? `<div id="inpSubCategoryWrap" class="${cats.some((c) => c.name === catSel) ? '' : 'hidden'} space-y-1.5">
                   <label for="inpSubCategory" class="block text-[10px] font-bold text-slate-500 mb-1">Sub Kategori</label>
-                  <select id="inpSubCategory" class="${selectCls}">${buildSubCategoryOptions(catSel, editing?.subCategory || '')}</select>
+                  <select id="inpSubCategory" onchange="onSelectWithNew(this, 'inpNewSub')" class="${selectCls}">${buildSubCategoryOptions(catSel, editing?.subCategory || '')}</select>
+                  ${renderInlineNewRow('inpNewSub', 'Nama sub kategori baru', 'createInlineSubCategory()')}
                 </div>`
               : ''
           }
@@ -4036,12 +4823,8 @@
             </div>
             <div>
               <label for="inpDebtContact" class="block text-[10px] font-bold text-slate-500 mb-1">Kontak</label>
-              <select id="inpDebtContact" class="${selectCls}" ${editing ? 'disabled' : ''}>
-                ${
-                  state.contacts.length
-                    ? state.contacts.map((c) => `<option value="${c.id}" ${c.id === inputSheetState.preselectedContactId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')
-                    : `<option value="">-- Tambah kontak dulu --</option>`
-                }
+              <select id="inpDebtContact" onchange="onSelectWithNew(this, 'inpNewContact')" class="${selectCls}" ${editing ? 'disabled' : ''}>
+                ${buildContactOptions(inputSheetState.preselectedContactId)}
               </select>
             </div>
           </div>
@@ -4055,7 +4838,7 @@
               <select id="inpDebtMethod" class="${selectCls}">${buildPaymentMethodOptions(editing?.method || 'Tunai / Manual')}</select>
             </div>
           </div>
-          ${!state.contacts.length ? `<button type="button" onclick="openAddContactModal()" class="w-full py-2 rounded-xl bg-blue-600/10 text-blue-700 dark:text-blue-300 text-xs font-bold">+ Tambah Kontak Dulu</button>` : ''}
+          ${editing ? '' : renderInlineNewRow('inpNewContact', 'Nama kontak baru', 'createInlineContact()', !state.contacts.length, `<input id="inpNewContactPhone" type="tel" placeholder="No. WhatsApp (opsional)" class="${inlineInputCls} w-full" />`)}
         `;
       }
 
@@ -4139,9 +4922,16 @@
       let contact = null;
 
       if (t === 'expense' || t === 'income') {
-        const category = document.getElementById('inpCategory').value;
+        // Kalau pilih "+ Kategori baru" tapi belum menekan Tambah, buat otomatis dari isian
+        let category = document.getElementById('inpCategory').value;
+        if (category === NEW_OPT) category = createInlineCategory(t, 'inpCategory', 'inpNewCat');
+        if (!category) return;
         const walletId = document.getElementById('inpWallet').value;
-        const subCategory = t === 'expense' ? document.getElementById('inpSubCategory')?.value || '' : '';
+        let subCategory = t === 'expense' ? document.getElementById('inpSubCategory')?.value || '' : '';
+        if (subCategory === NEW_OPT) {
+          subCategory = createInlineSubCategory();
+          if (!subCategory) return;
+        }
         data = { ...empty, type: t, subType: t, title: category, category, subCategory, note: note || subCategory || category, amount, walletId, method: '', timestamp };
       } else if (t === 'transfer') {
         const fromWalletId = document.getElementById('inpFromWallet').value;
@@ -4152,7 +4942,12 @@
         }
         data = { ...empty, type: 'transfer', subType: 'transfer', title: 'Transfer Antar-Dompet', note: note || 'Mutasi saldo', amount, fromWalletId, toWalletId, timestamp };
       } else if (t === 'debt') {
-        const contactId = editing ? editing.contactId : document.getElementById('inpDebtContact').value;
+        let contactId = editing ? editing.contactId : document.getElementById('inpDebtContact').value;
+        if (contactId === NEW_OPT) {
+          const created = createInlineContact();
+          if (!created) return;
+          contactId = created.id;
+        }
         contact = state.contacts.find((c) => c.id === contactId);
         if (!contact) {
           showToast(editing ? 'Kontak transaksi ini sudah dihapus' : 'Tambahkan kontak terlebih dahulu', '⚠️');
@@ -4239,7 +5034,10 @@
             <select id="settleMethod" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildPaymentMethodOptions('Tunai / Manual')}</select>
             <select id="settleWallet" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(true, 'tunai')}</select>
           </div>
-          <input id="settleNote" type="text" placeholder="Catatan pembayaran" class="w-full glass-input border rounded-xl px-3 py-2 text-xs" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="settleNote" type="text" placeholder="Catatan pembayaran" class="glass-input border rounded-xl px-3 py-2 text-xs" />
+            <input id="settleDateTime" type="datetime-local" value="${getCurrentDateTimeLocalInput()}" aria-label="Waktu pembayaran" class="glass-input border rounded-xl px-2 py-2 text-[10px]" />
+          </div>
           <button onclick="submitSettlePayment('${contact.id}')" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs">Simpan Pembayaran</button>
         </div>
       `;
@@ -4257,7 +5055,8 @@
         showToast('Nominal harus lebih dari Rp 0', '⚠️');
         return;
       }
-      const ts = getCurrentTimestampStr();
+      const rawDt = document.getElementById('settleDateTime')?.value || '';
+      const ts = rawDt ? rawDt.replace('T', ' ').slice(0, 16) : getCurrentTimestampStr();
       const note = rawNote || 'Pembayaran tercatat';
       const ledgerId = `${contact.id}-${Date.now()}`;
       contact.entries.push({ id: ledgerId, kind, amount, note, method, walletId, createdAt: ts, updatedAt: ts, dueDate: '' });
@@ -5453,6 +6252,7 @@
             setThemeMode(state.themeMode, true);
             render();
             maybeShowDailyReminder();
+            maybeShowBillReminder();
             maybeSuggestPinSetup();
           } else {
             const hadSession = !!currentUid;
