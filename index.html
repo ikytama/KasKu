@@ -537,6 +537,219 @@
 
     // Buka aplikasi langsung dari data di HP (tanpa form login), lalu Firebase
     // memverifikasi sesi di belakang layar. Kalau PIN aktif → langsung layar PIN.
+    /* =========================================================================
+       MODE DEMO: coba semua fitur dengan data contoh, tanpa daftar.
+       Data hanya disimpan di HP ini (localStorage), tidak pernah dikirim ke Firebase.
+       ========================================================================= */
+    const DEMO_UID = 'demo';
+    const DEMO_FLAG_KEY = 'kasku_demo_active';
+    let demoMode = false;
+
+    function demoTs(daysAgo, time = '12:00') {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${time}`;
+    }
+
+    function demoDate(daysAhead) {
+      return demoTs(-daysAhead).slice(0, 10);
+    }
+
+    function buildDemoData() {
+      const base = getDefaultSeedData({ uid: DEMO_UID, email: 'demo@kasku.app', displayName: 'Pengguna Demo' });
+      const exp = base.expenseCategories.map((c) => ({ ...c }));
+      const sub = (name, subs) => {
+        const c = exp.find((x) => x.name === name);
+        if (c) c.subs = subs.map((s, i) => ({ id: `sub-demo-${name.length}-${i}`, name: s }));
+      };
+      sub('Makan & Minum', ['Makan Siang', 'Kopi', 'Jajan']);
+      sub('Transportasi', ['Ojol', 'Bensin', 'Parkir']);
+      sub('Belanja Harian', ['Groceries', 'Kebutuhan Rumah']);
+
+      const wallets = [
+        { id: 'tunai', name: 'Tunai', group: 'Cash', balance: 352000, badge: '💵', iconType: 'emoji' },
+        { id: 'd-bca', name: 'BCA', group: 'Bank', balance: 4250750.5, badge: '🏦', iconType: 'text', iconText: 'BCA', iconColor: '#0555AC' },
+        { id: 'd-jago', name: 'Jago', group: 'Bank', balance: 1200000, badge: '🏦', iconType: 'text', iconText: 'JGO', iconColor: '#F59E0B' },
+        { id: 'd-jago-darurat', name: 'Dana Darurat', group: 'Bank', balance: 3000000, badge: '🐷', iconType: 'emoji', parentId: 'd-jago' },
+        { id: 'd-jago-liburan', name: 'Liburan', group: 'Bank', balance: 850000, badge: '🏝️', iconType: 'emoji', parentId: 'd-jago' },
+        { id: 'd-gopay', name: 'GoPay', group: 'E-Wallet', balance: 125500, badge: '📱', iconType: 'text', iconText: 'GO', iconColor: '#16A34A' },
+        { id: 'd-ovo', name: 'OVO', group: 'E-Wallet', balance: 45000, badge: '📱', iconType: 'text', iconText: 'OVO', iconColor: '#7C3AED' }
+      ];
+
+      // Tanggal demo mengikuti kalender: bulan ini (tidak melewati hari ini) & bulan lalu
+      const now = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      const mts = (offset, day, time = '12:00') => {
+        const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+        const dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+        let dd = Math.min(day, dim);
+        if (offset === 0) dd = Math.min(dd, now.getDate());
+        return `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(dd)} ${time}`;
+      };
+
+      let n = 0;
+      const tx = (timestamp, type, amount, extra) => ({
+        id: `tx-demo-${++n}`,
+        type,
+        subType: extra.subType || type,
+        title: extra.title || extra.category || 'Transaksi',
+        category: extra.category || '',
+        subCategory: extra.subCategory || '',
+        note: extra.note || extra.subCategory || extra.category || '',
+        amount,
+        walletId: extra.walletId || '',
+        fromWalletId: extra.fromWalletId || '',
+        toWalletId: extra.toWalletId || '',
+        method: extra.method || '',
+        contactId: extra.contactId || '',
+        ledgerId: extra.ledgerId || '',
+        billId: extra.billId || '',
+        timestamp
+      });
+      const E = (ts, amt, category, subCategory, walletId, note) => tx(ts, 'expense', amt, { category, subCategory, walletId, note });
+      const I = (ts, amt, category, walletId, note) => tx(ts, 'income', amt, { category, walletId, note });
+      const T = (ts, amt, fromWalletId, toWalletId, note) => tx(ts, 'transfer', amt, { title: 'Transfer Antar-Dompet', note, fromWalletId, toWalletId });
+
+      const contacts = [
+        { id: 'd-rio', name: 'Rio Ananto', phone: '', note: 'Teman kantor', createdAt: mts(-1, 1), slug: 'd-rio', entries: [] },
+        { id: 'd-sari', name: 'Sari Wulandari', phone: '', note: 'Teman kos', createdAt: mts(-1, 1), slug: 'd-sari', entries: [] },
+        { id: 'd-budi', name: 'Budi', phone: '', note: 'Tetangga', createdAt: mts(-1, 1), slug: 'd-budi', entries: [] }
+      ];
+      const debts = [];
+      const D = (contactId, ts, kind, amount, note, walletId = 'none') => {
+        const c = contacts.find((x) => x.id === contactId);
+        const ledgerId = `${contactId}-${debts.length}`;
+        c.entries.push({ id: ledgerId, kind, amount, note, method: 'Tunai / Manual', walletId, createdAt: ts, updatedAt: ts, dueDate: '' });
+        debts.push(tx(ts, 'debt', amount, { subType: kind, title: buildDebtTitle(kind, c.name), note, walletId, method: 'Tunai / Manual', contactId, ledgerId }));
+      };
+      D('d-budi', mts(-1, 5, '17:00'), 'piutang', 75000, 'Titip beli galon');
+      D('d-budi', mts(-1, 8, '18:00'), 'terima_bayar', 75000, 'Lunas');
+      D('d-rio', mts(-1, 12, '12:30'), 'piutang', 150000, 'Talangin makan tim');
+      D('d-sari', mts(-1, 20, '20:00'), 'terima_bayar', 200000, 'Pinjam buat bayar kos', 'tunai');
+      D('d-rio', mts(0, 2, '19:10'), 'terima_bayar', 50000, 'Cicilan pertama', 'd-gopay');
+      D('d-sari', mts(0, 3, '08:15'), 'piutang', 100000, 'Bayar sebagian', 'tunai');
+
+      // Jatuh tempo berikutnya: WiFi sebentar lagi (supaya pengingat terlihat), gaji tanggal 1 bulan depan
+      const nextMonthDay = (day) => mts(1, day).slice(0, 10);
+      const bills = [
+        { id: 'd-bill-wifi', kind: 'expense', name: 'WiFi IndiHome', amount: 385000, category: 'Tagihan & Utilitas', frequency: 'monthly', interval: 1, nextDue: demoDate(2), remindDays: 3, walletId: 'd-bca', note: 'No. pelanggan 1234567', active: true, history: [] },
+        { id: 'd-bill-netflix', kind: 'expense', name: 'Netflix', amount: 186000, category: 'Hiburan & Nongkrong', frequency: 'monthly', interval: 1, nextDue: demoDate(9), remindDays: 3, walletId: 'd-gopay', note: '', active: true, history: [] },
+        { id: 'd-bill-kos', kind: 'expense', name: 'Sewa Kos', amount: 1500000, category: 'Tagihan & Utilitas', frequency: 'monthly', interval: 1, nextDue: nextMonthDay(2), remindDays: 5, walletId: 'd-bca', note: '', active: true, history: [] },
+        { id: 'd-bill-listrik', kind: 'expense', name: 'Token Listrik', amount: 200000, category: 'Tagihan & Utilitas', frequency: 'monthly', interval: 1, nextDue: nextMonthDay(1), remindDays: 3, walletId: 'd-bca', note: '', active: true, history: [] },
+        { id: 'd-bill-gaji', kind: 'income', name: 'Gaji Bulanan', amount: 8500000, category: 'Gaji Bulanan', frequency: 'monthly', interval: 1, nextDue: nextMonthDay(1), remindDays: 1, walletId: 'd-bca', note: '', active: true, history: [] }
+      ];
+      bills.forEach((b) => (b.anchorDay = Number(b.nextDue.slice(8, 10))));
+
+      const transactions = [
+        // Bulan lalu
+        I(mts(-1, 1, '09:00'), 8500000, 'Gaji Bulanan', 'd-bca', 'Gaji'),
+        E(mts(-1, 1, '10:00'), 200000, 'Tagihan & Utilitas', '', 'd-bca', 'Token Listrik'),
+        E(mts(-1, 2, '10:00'), 1500000, 'Tagihan & Utilitas', '', 'd-bca', 'Sewa Kos'),
+        E(mts(-1, 4, '12:15'), 45000, 'Makan & Minum', 'Makan Siang', 'd-gopay', 'Nasi padang'),
+        E(mts(-1, 6, '08:30'), 30000, 'Transportasi', 'Ojol', 'd-gopay', 'Gojek ke kantor'),
+        E(mts(-1, 9, '19:00'), 320000, 'Belanja Harian', 'Groceries', 'd-bca', 'Belanja bulanan'),
+        I(mts(-1, 15, '14:00'), 1250000, 'Hasil Proyek / Freelance', 'd-jago', 'Desain logo'),
+        T(mts(-1, 15, '14:05'), 500000, 'd-jago', 'd-jago-liburan', 'Tabung liburan'),
+        E(mts(-1, 18, '21:00'), 186000, 'Hiburan & Nongkrong', '', 'd-gopay', 'Netflix'),
+        E(mts(-1, 21, '16:00'), 28000, 'Makan & Minum', 'Kopi', 'tunai', 'Kopi susu'),
+        E(mts(-1, 23, '07:45'), 150000, 'Transportasi', 'Bensin', 'tunai', 'Isi bensin'),
+        E(mts(-1, 26, '13:00'), 85000, 'Kesehatan', '', 'd-ovo', 'Vitamin'),
+        // Bulan ini
+        I(mts(0, 1, '09:00'), 8500000, 'Gaji Bulanan', 'd-bca', 'Gaji'),
+        E(mts(0, 1, '09:30'), 200000, 'Tagihan & Utilitas', '', 'd-bca', 'Token Listrik'),
+        T(mts(0, 1, '10:00'), 300000, 'd-bca', 'd-gopay', 'Top up'),
+        E(mts(0, 2, '10:15'), 1500000, 'Tagihan & Utilitas', '', 'd-bca', 'Sewa Kos'),
+        E(mts(0, 2, '12:40'), 52000, 'Makan & Minum', 'Makan Siang', 'd-gopay', 'Ayam geprek'),
+        E(mts(0, 3, '20:15'), 410000, 'Belanja Harian', 'Groceries', 'd-bca', 'Belanja mingguan'),
+        E(mts(0, 4, '08:10'), 25000, 'Transportasi', 'Ojol', 'd-gopay', 'Grab'),
+        E(mts(0, 4, '15:30'), 35000, 'Makan & Minum', 'Kopi', 'tunai', 'Es kopi'),
+        E(mts(0, 5, '19:45'), 240000, 'Hiburan & Nongkrong', '', 'd-bca', 'Nonton + makan'),
+        E(mts(0, 6, '12:05'), 38000, 'Makan & Minum', 'Makan Siang', 'tunai', 'Bakso'),
+        E(mts(0, 7, '08:00'), 18000, 'Makan & Minum', 'Jajan', 'tunai', 'Roti'),
+        ...debts
+      ];
+      sortTransactionsInPlace(transactions);
+
+      return {
+        ...base,
+        userProfile: { ...base.userProfile, name: 'Pengguna Demo', email: 'demo@kasku.app' },
+        expenseCategories: exp,
+        wallets,
+        contacts,
+        transactions,
+        bills,
+        lastBackupAt: 'Belum pernah dibackup'
+      };
+    }
+
+    function startDemo() {
+      demoMode = true;
+      writeLocalPref(DEMO_FLAG_KEY, true);
+      currentUid = DEMO_UID;
+      applyLoadedUserData(buildDemoData(), { uid: DEMO_UID, email: 'demo@kasku.app' });
+      state.activeTab = 'home';
+      state.selectedMonth = getCurrentTimestampStr().slice(0, 7);
+      persistUserState();
+      setThemeMode(state.themeMode, true);
+      render();
+      showToast('Selamat datang di Mode Demo. Silakan coba semua fiturnya!', '🧪');
+    }
+
+    function resetDemo() {
+      openConfirmSheet({
+        title: 'Reset data demo?',
+        message: 'Semua perubahan di mode demo dihapus dan diganti data contoh yang baru.',
+        confirmLabel: 'Reset',
+        onConfirm: () => {
+          state.isAppLocked = false;
+          startDemo();
+        }
+      });
+    }
+
+    function exitDemo(goTo = 'login') {
+      demoMode = false;
+      try {
+        localStorage.removeItem(DEMO_FLAG_KEY);
+        localStorage.removeItem(getUserStorageKey(DEMO_UID));
+      } catch (e) {}
+      closeOverlay();
+      currentUid = null;
+      sessionUnlocked = false;
+      state = getDefaultSeedData();
+      state.authTab = goTo;
+      render();
+      renderAuthScreen(true);
+    }
+
+    // Dipanggil saat aplikasi dibuka: lanjutkan demo kalau sebelumnya sedang demo
+    function bootDemoIfActive() {
+      if (readLocalPref(DEMO_FLAG_KEY, false) !== true) return false;
+      let saved = null;
+      try {
+        saved = JSON.parse(localStorage.getItem(getUserStorageKey(DEMO_UID)) || 'null');
+      } catch (e) {}
+      demoMode = true;
+      currentUid = DEMO_UID;
+      applyLoadedUserData(saved || buildDemoData(), { uid: DEMO_UID, email: 'demo@kasku.app' });
+      if (state.userProfile.pinEnabled) state.isAppLocked = true;
+      return true;
+    }
+
+    function renderDemoBanner() {
+      return `
+        <div class="mb-3 rounded-2xl border border-amber-300/70 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/50 px-3 py-2 flex items-center gap-2">
+          <span class="text-base">🧪</span>
+          <div class="flex-1 min-w-0">
+            <p class="text-[11px] font-extrabold text-amber-900 dark:text-amber-200">Mode Demo</p>
+            <p class="text-[10px] text-amber-800/80 dark:text-amber-200/70 leading-tight">Data contoh, hanya tersimpan di HP ini.</p>
+          </div>
+          <button onclick="resetDemo()" class="px-2 py-1 rounded-lg bg-white/70 dark:bg-white/10 text-[10px] font-bold text-amber-900 dark:text-amber-200">↺ Reset</button>
+          <button onclick="exitDemo('register')" class="px-2 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold">Daftar</button>
+        </div>`;
+    }
+
     function bootFromLocalSession() {
       let lastUid = '';
       try {
@@ -579,6 +792,7 @@
     });
 
     function maybeSuggestPinSetup() {
+      if (demoMode) return;
       if (!currentUid || state.userProfile.pinEnabled || state.isAppLocked) return;
       const key = `kasku_pin_prompted_${currentUid}`;
       try {
@@ -981,6 +1195,11 @@
               <span>Masuk dengan Google</span>
             </button>
           </form>
+
+          <button type="button" onclick="startDemo()" class="w-full py-3 rounded-2xl border-2 border-dashed border-amber-400/80 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 text-xs font-extrabold transition hover:brightness-105">
+            👀 Coba Demo dulu (tanpa daftar)
+            <span class="block text-[10px] font-medium text-amber-700/80 dark:text-amber-300/70 mt-0.5">Pakai data contoh, semua fitur bisa dicoba</span>
+          </button>
 
           <p class="text-center text-[11px] text-slate-500 dark:text-slate-400">
             ${
@@ -1566,6 +1785,7 @@
         const focusId = activeEl && activeEl.id && container.contains(activeEl) ? activeEl.id : null;
         const caretPos = focusId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
         renderActiveScreen(container);
+        if (demoMode && currentUid === DEMO_UID) container.insertAdjacentHTML('afterbegin', renderDemoBanner());
         if (focusId) {
           const el = document.getElementById(focusId);
           if (el) {
@@ -2825,7 +3045,108 @@
       const tmp = a.value;
       a.value = b.value;
       b.value = tmp;
+      refreshWalletPicker('inpFromWallet');
+      refreshWalletPicker('inpToWallet');
     }
+
+    /* =========================================================================
+       PEMILIH DOMPET CUSTOM: menampilkan ikon asli (emoji / inisial / logo) + kantong.
+       <select> asli tetap ada tapi disembunyikan, jadi kode lain cukup membaca .value seperti biasa.
+       ========================================================================= */
+    function renderWalletPicker(id, selected, includeNone = false) {
+      const valid = (includeNone && selected === 'none') || state.wallets.some((w) => w.id === selected);
+      const sel = valid ? selected : includeNone ? 'none' : state.wallets[0]?.id || '';
+      return `
+        <div class="relative" data-wallet-picker="${id}">
+          <select id="${id}" class="hidden" tabindex="-1" aria-hidden="true">${buildWalletOptions(includeNone, sel)}</select>
+          <button type="button" id="${id}Btn" onclick="toggleWalletPicker('${id}', event)" aria-haspopup="listbox" class="glass-input border w-full rounded-xl pl-1.5 pr-2 py-1.5 flex items-center gap-2 text-left min-h-[40px]">
+            ${renderWalletPickerFace(sel)}
+          </button>
+          <div id="${id}List" role="listbox" class="hidden absolute z-50 mt-1 w-[min(86vw,300px)] max-h-[55vh] overflow-y-auto phone-scroll glass-strong border rounded-2xl p-1 shadow-2xl"></div>
+        </div>`;
+    }
+
+    function renderWalletPickerFace(walletId) {
+      if (walletId === 'none' || !walletId) {
+        return `<span class="w-7 h-7 rounded-lg bg-slate-900/5 dark:bg-white/10 flex items-center justify-center text-sm shrink-0">📝</span>
+          <span class="flex-1 min-w-0 text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">Tanpa mutasi dompet</span>
+          <span class="text-slate-400 text-[10px] shrink-0">▾</span>`;
+      }
+      const w = state.wallets.find((x) => x.id === walletId);
+      if (!w) return '<span class="text-xs text-slate-400">Pilih dompet</span>';
+      return `${renderWalletIcon(w, 'w-7 h-7', 'text-[9px]')}
+        <span class="flex-1 min-w-0">
+          <span class="block text-[11px] font-bold text-slate-900 dark:text-white truncate">${escapeHtml(getWalletName(w.id))}</span>
+          <span class="block text-[10px] text-slate-500 dark:text-slate-400 truncate">${sens(formatRupiahSigned(w.balance))}</span>
+        </span>
+        <span class="text-slate-400 text-[10px] shrink-0">▾</span>`;
+    }
+
+    function walletPickerRow(id, w, current, isPocket) {
+      const active = w.id === current;
+      return `<button type="button" role="option" aria-selected="${active}" onclick="pickWallet('${id}', '${w.id}')" class="w-full flex items-center gap-2 ${isPocket ? 'pl-7' : 'pl-1.5'} pr-2 py-1.5 rounded-xl text-left ${active ? 'bg-blue-600/10 ring-1 ring-blue-500/40' : 'hover:bg-slate-900/5 dark:hover:bg-white/5'}">
+          ${isPocket ? '<span class="text-slate-300 dark:text-slate-600 -ml-4 mr-0.5 text-[10px]">└</span>' : ''}
+          ${renderWalletIcon(w, isPocket ? 'w-6 h-6' : 'w-7 h-7', 'text-[9px]')}
+          <span class="flex-1 min-w-0 text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(w.name)}</span>
+          <span class="text-[10px] font-bold ${w.balance < 0 ? 'text-rose-600' : 'text-slate-500 dark:text-slate-400'} shrink-0">${sens(formatRupiahSigned(w.balance))}</span>
+        </button>`;
+    }
+
+    function toggleWalletPicker(id, ev) {
+      ev?.stopPropagation();
+      const list = document.getElementById(id + 'List');
+      const btn = document.getElementById(id + 'Btn');
+      const sel = document.getElementById(id);
+      if (!list || !btn || !sel) return;
+      const wasOpen = !list.classList.contains('hidden');
+      closeWalletPickers();
+      if (wasOpen) return;
+      const current = sel.value;
+      const includeNone = !!sel.querySelector('option[value="none"]');
+      let html = includeNone
+        ? `<button type="button" onclick="pickWallet('${id}', 'none')" class="w-full flex items-center gap-2 pl-1.5 pr-2 py-1.5 rounded-xl text-left ${current === 'none' ? 'bg-blue-600/10 ring-1 ring-blue-500/40' : 'hover:bg-slate-900/5'}"><span class="w-7 h-7 rounded-lg bg-slate-900/5 dark:bg-white/10 flex items-center justify-center text-sm">📝</span><span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Tanpa mutasi dompet (catatan saja)</span></button>`
+        : '';
+      ['Cash', 'Bank', 'E-Wallet'].forEach((grp) => {
+        const tops = getTopLevelWallets().filter((w) => w.group === grp);
+        if (!tops.length) return;
+        html += `<p class="px-2 pt-2 pb-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-400">${grp === 'Cash' ? 'Tunai' : grp}</p>`;
+        tops.forEach((w) => {
+          html += walletPickerRow(id, w, current, false);
+          getWalletPockets(w.id).forEach((p) => (html += walletPickerRow(id, p, current, true)));
+        });
+      });
+      list.innerHTML = html;
+      // Buka ke kiri/kanan sesuai posisi tombol supaya tidak keluar layar
+      const r = btn.getBoundingClientRect();
+      list.style.left = r.left > window.innerWidth / 2 ? 'auto' : '0';
+      list.style.right = r.left > window.innerWidth / 2 ? '0' : 'auto';
+      list.classList.remove('hidden');
+      list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    function pickWallet(id, walletId) {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      sel.value = walletId;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      refreshWalletPicker(id);
+      closeWalletPickers();
+    }
+
+    function refreshWalletPicker(id) {
+      const sel = document.getElementById(id);
+      const btn = document.getElementById(id + 'Btn');
+      if (sel && btn) btn.innerHTML = renderWalletPickerFace(sel.value);
+    }
+
+    function closeWalletPickers() {
+      document.querySelectorAll('[data-wallet-picker] [role="listbox"]').forEach((el) => el.classList.add('hidden'));
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest?.('[data-wallet-picker]')) closeWalletPickers();
+    });
+
 
     function renderWalletsScreen() {
       const { totalWallets } = getTotals();
@@ -3418,7 +3739,7 @@
           </div>
           <div>
             <label for="billWallet" class="${lbl}">${kind === 'income' ? 'Masuk ke dompet' : 'Dibayar dari dompet'}</label>
-            <select id="billWallet" class="${inp}">${buildWalletOptions(false, base.walletId)}</select>
+            ${renderWalletPicker('billWallet', base.walletId)}
           </div>
           <div>
             <label for="billNote" class="${lbl}">Catatan (opsional)</label>
@@ -3531,7 +3852,7 @@
             <input id="payAmount" type="text" inputmode="decimal" value="${formatInputThousands(bill.amount)}" oninput="this.value = formatInputThousands(this.value)" class="w-full bg-transparent text-lg font-extrabold focus:outline-none" />
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <select id="payWallet" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(false, bill.walletId)}</select>
+            ${renderWalletPicker('payWallet', bill.walletId)}
             <input id="payDateTime" type="datetime-local" value="${getCurrentDateTimeLocalInput()}" class="glass-input border rounded-xl px-2 py-2 text-[10px]" />
           </div>
           <button onclick="submitPayBill('${bill.id}')" class="w-full py-3 rounded-2xl ${isIncome ? 'bg-emerald-600' : 'bg-blue-600'} text-white font-bold text-xs">Simpan</button>
@@ -4090,6 +4411,11 @@
     }
 
     async function logoutCurrentUser() {
+      if (demoMode) {
+        exitDemo('login');
+        showToast('Keluar dari Mode Demo', '👋');
+        return;
+      }
       closeOverlay();
       if (unsubscribeUserDoc) {
         unsubscribeUserDoc();
@@ -4209,6 +4535,7 @@
     }
 
     async function changeAccountPassword() {
+      if (demoMode) return showToast('Mode Demo: daftar akun dulu untuk mengatur password', '🧪');
       const user = auth?.currentUser;
       if (!user || !fbModules) {
         showToast('Belum terhubung ke server akun', '⚠️');
@@ -4870,7 +5197,7 @@
             </div>
             <div>
               <label for="inpWallet" class="block text-[10px] font-bold text-slate-500 mb-1">${t === 'expense' ? 'Sumber Dompet' : 'Dompet Tujuan'}</label>
-              <select id="inpWallet" class="${selectCls}">${buildWalletOptions(false, editing?.walletId || inputSheetState.presetWalletId || 'tunai')}</select>
+              ${renderWalletPicker('inpWallet', editing?.walletId || inputSheetState.presetWalletId || 'tunai')}
             </div>
           </div>
           ${renderInlineNewRow('inpNewCat', `Nama kategori ${t === 'expense' ? 'pengeluaran' : 'pemasukan'} baru`, `createInlineCategory('${t}', 'inpCategory', 'inpNewCat', refreshSubCategoryOptions)`, !catSel)}
@@ -4892,12 +5219,12 @@
           <div class="grid grid-cols-[1fr_auto_1fr] gap-1.5 items-end">
             <div>
               <label for="inpFromWallet" class="block text-[10px] font-bold text-slate-500 mb-1">Dari Dompet</label>
-              <select id="inpFromWallet" class="${selectCls}">${buildWalletOptions(false, fromSel)}</select>
+              ${renderWalletPicker('inpFromWallet', fromSel)}
             </div>
             <button type="button" onclick="swapTransferWallets()" aria-label="Tukar asal dan tujuan" class="h-9 w-9 rounded-xl bg-blue-600/10 text-blue-700 dark:text-blue-300 font-extrabold">⇄</button>
             <div>
               <label for="inpToWallet" class="block text-[10px] font-bold text-slate-500 mb-1">Ke Dompet</label>
-              <select id="inpToWallet" class="${selectCls}">${buildWalletOptions(false, toSel)}</select>
+              ${renderWalletPicker('inpToWallet', toSel)}
             </div>
           </div>
         `;
@@ -4926,7 +5253,7 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label for="inpDebtWallet" class="block text-[10px] font-bold text-slate-500 mb-1">Sinkron Dompet</label>
-              <select id="inpDebtWallet" class="${selectCls}">${buildWalletOptions(true, editing?.walletId || inputSheetState.presetWalletId || 'tunai')}</select>
+              ${renderWalletPicker('inpDebtWallet', editing?.walletId || inputSheetState.presetWalletId || 'tunai', true)}
             </div>
             <div>
               <label for="inpDebtMethod" class="block text-[10px] font-bold text-slate-500 mb-1">Metode</label>
@@ -5128,7 +5455,7 @@
           </div>
           <div class="grid grid-cols-2 gap-2">
             <select id="settleMethod" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildPaymentMethodOptions('Tunai / Manual')}</select>
-            <select id="settleWallet" class="glass-input border rounded-xl px-2.5 py-2 text-xs font-semibold">${buildWalletOptions(true, 'tunai')}</select>
+            ${renderWalletPicker('settleWallet', 'tunai', true)}
           </div>
           <div class="grid grid-cols-2 gap-2">
             <input id="settleNote" type="text" placeholder="Catatan pembayaran" class="glass-input border rounded-xl px-3 py-2 text-xs" />
@@ -5388,6 +5715,7 @@
 
     /* ---- Google Drive: izin lewat akun Google yang sama dengan Firebase Auth ---- */
     async function getDriveToken() {
+      if (demoMode) throw Object.assign(new Error('demo'), { code: 'kasku/demo' });
       if (driveToken && Date.now() < driveTokenExp) return driveToken;
       if (!auth?.currentUser || !fbModules) throw Object.assign(new Error('Belum terhubung ke akun'), { code: 'kasku/no-auth' });
       const { GoogleAuthProvider, reauthenticateWithPopup, linkWithPopup } = fbModules;
@@ -5478,6 +5806,7 @@
       if (code === 'auth/user-mismatch') return 'Pilih akun Google yang sama dengan akun KasKu kamu.';
       if (code === 'auth/credential-already-in-use')
         return 'Akun Google itu sudah terdaftar sebagai akun KasKu lain. Pilih akun Google lain.';
+      if (code === 'kasku/demo') return 'Mode Demo: unggah ke Google Drive butuh akun. Kirim WA tanpa PDF, atau daftar dulu.';
       if (code === 'kasku/no-auth') return 'Sedang offline / belum terhubung ke server. Coba lagi sebentar.';
       if (err?.reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(err?.message || ''))
         return 'Google Drive API belum diaktifkan di project Firebase (lihat petunjuk setup).';
@@ -6366,7 +6695,7 @@
     }
 
     // Render UI segera tanpa menunggu koneksi SDK Firebase
-    bootFromLocalSession();
+    if (!bootDemoIfActive()) bootFromLocalSession();
     setThemeMode(state.themeMode, true);
 
     // Muat Firebase SDK secara asinkron (Non-blocking)
@@ -6385,6 +6714,14 @@
         firebaseReady = true;
 
         authMod.onAuthStateChanged(auth, async (user) => {
+          // Sedang mode demo & belum login: jangan keluarkan dari demo
+          if (!user && demoMode) return;
+          if (user && demoMode) {
+            demoMode = false;
+            try {
+              localStorage.removeItem(DEMO_FLAG_KEY);
+            } catch (e) {}
+          }
           if (user) {
             rememberSession(user.uid);
             await loadAndSubscribeUserDatabase(user);
